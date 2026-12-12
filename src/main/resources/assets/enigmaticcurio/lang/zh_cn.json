@@ -6,7 +6,7 @@
   "tooltip.enigmaticcurio.revival_leaf.effect": "可关闭它授予的创造飞行(龙首其它加成保留)",
   "tooltip.enigmaticcurio.revival_leaf.key": "Ctrl + 左键 切换 · %s",
 
-  "tooltip.enigmaticcurio.berserk.effect": "生命值锁定为 %s 点(假血条:受伤只扣它,回血无效)",
+  "tooltip.enigmaticcurio.berserk.effect": "生命值压至 %s(假血条:受伤只扣它,治疗无效)",
   "tooltip.enigmaticcurio.berserk.key": "Ctrl + 左键 切换 · %s",
 
   "tooltip.enigmaticcurio.books.locked": "已锁定,右键不会打开",

@@ -42,7 +42,24 @@ public class EnigmaticCurio {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public EnigmaticCurio() {
+        // 正式版: 本模组日志全关(log4j 层 OFF)
+        try {
+            org.apache.logging.log4j.core.LoggerContext quietCtx =
+                    (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+            // 日志级别: -Dhengx.loglevel=OFF|FATAL|ERROR|WARN|INFO|DEBUG (默认 FATAL)
+
+            quietCtx.getConfiguration().getLoggerConfig("enigmaticcurio").setLevel(
+
+                    org.apache.logging.log4j.Level.toLevel(System.getProperty("hengx.loglevel", "FATAL"),
+
+                            org.apache.logging.log4j.Level.FATAL));
+            quietCtx.updateLoggers();
+        }
+        catch (Throwable ignored) {
+        }
+
         CurioConfig.register();
+        BloodbathConfig.register();
         // 客户端 Ctrl+左键 → 服务端写 NBT 的唯一通道(必须在双端都注册)
         CurioNetwork.register();
         MinecraftForge.EVENT_BUS.register(MagnetRangeHandler.class);
@@ -66,6 +83,8 @@ public class EnigmaticCurio {
         BagSelfTest.register();
         // 扩展惩罚态抑制:纯判定 + 反射冒烟自检(只在 -Denigmaticcurio.selftest=addonpunished 时注册)
         AddonPunishedSelfTest.register();
+        ForgerGemSelfTest.register();
+        BloodbathSelfTest.register();
         // 万钧之护:配置当前值(加载 / 热重载各打一条,受 debugLog 门控)
         FMLJavaModLoadingContext.get().getModEventBus().addListener(ConfigLogHandler::onLoading);
         FMLJavaModLoadingContext.get().getModEventBus().addListener(ConfigLogHandler::onReloading);

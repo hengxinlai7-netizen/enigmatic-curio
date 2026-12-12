@@ -74,6 +74,17 @@ public final class UpgradePlan {
         return plan;
     }
 
+    /** 原版铁砧同附魔合并规则：同等级且低于上限时升一级，否则保留较高等级。 */
+    public static int mergeAnvilLevel(int leftLevel, int rightLevel, int maxLevel) {
+        if (leftLevel <= 0 || rightLevel <= 0) {
+            return Math.max(leftLevel, rightLevel);
+        }
+        if (leftLevel == rightLevel && leftLevel < maxLevel) {
+            return leftLevel + 1;
+        }
+        return Math.max(leftLevel, rightLevel);
+    }
+
     /**
      * 一步求"最终要写回的目标等级":可升级集合 ∩ 未满级。
      *

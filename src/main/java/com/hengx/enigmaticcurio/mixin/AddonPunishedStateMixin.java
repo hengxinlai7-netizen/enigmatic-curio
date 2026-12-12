@@ -34,7 +34,7 @@ import net.minecraftforge.registries.ForgeRegistries;
  * <p>{@code isPunishedOne} 是 <b>static</b> 方法(javap:{@code (Lnet/minecraft/world/entity/LivingEntity;)Z}),
  * 所以 handler 也是 static;{@code remap = false}、{@code require = 0}、整体 {@code try/catch}。</p>
  */
-@Mixin(targets = "auviotre.enigmatic.addon.handlers.SuperAddonHandler", remap = false)
+@Mixin(value = auviotre.enigmatic.addon.handlers.SuperAddonHandler.class, remap = false)
 public final class AddonPunishedStateMixin {
 
     /** 七咒之戒的历史别名(老版本注册名)。 */

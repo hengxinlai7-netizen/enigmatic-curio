@@ -442,7 +442,7 @@ public final class BagHudSync {
         if (id != null) {
             LAST_DIAG.put(id, new Diag(now, text));
         }
-        DebugLog.infoAlways("[书袋诊断] {}", text);
+        DebugLog.info("[书袋诊断] {}", text);
     }
 
     // ------------------------------------------------------------------ 杂项

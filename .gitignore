@@ -6,3 +6,5 @@ logs/
 *.log
 .idea/
 *.iml
+# 手工打包误落产物
+/META-INF/

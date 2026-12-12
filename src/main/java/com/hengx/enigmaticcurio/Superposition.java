@@ -19,9 +19,8 @@ public final class Superposition {
     /** 该实体身上是否戴着某件 curio。 */
     public static boolean hasCurio(LivingEntity entity, Item item) {
         try {
-            Class<?> c = Class.forName("com.aizistral.enigmaticlegacy.handlers.SuperpositionHandler",
-                false, Superposition.class.getClassLoader());
-            return (boolean) c.getMethod("hasCurio", LivingEntity.class, Item.class).invoke(null, entity, item);
+            Method method = hasCurioMethod();
+            return method != null && (boolean) method.invoke(null, entity, item);
         }
         catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return false;
@@ -31,14 +30,49 @@ public final class Superposition {
     /** 取该实体身上某件 curio 的物品栈(没有则空)。 */
     public static ItemStack getCurioStack(LivingEntity entity, Item item) {
         try {
-            Class<?> c = Class.forName("com.aizistral.enigmaticlegacy.handlers.SuperpositionHandler",
-                false, Superposition.class.getClassLoader());
-            Object v = c.getMethod("getCurioStack", LivingEntity.class, Item.class).invoke(null, entity, item);
+            Method method = getCurioStackMethod();
+            if (method == null) {
+                return ItemStack.EMPTY;
+            }
+            Object v = method.invoke(null, entity, item);
             return v instanceof ItemStack s ? s : ItemStack.EMPTY;
         }
         catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return ItemStack.EMPTY;
         }
+    }
+
+    private static Method handlerMethod(String name) {
+        try {
+            Class<?> c = Class.forName("com.aizistral.enigmaticlegacy.handlers.SuperpositionHandler",
+                false, Superposition.class.getClassLoader());
+            return c.getMethod(name, LivingEntity.class, Item.class);
+        }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    private static Method hasCurioMethod;
+    private static boolean hasCurioResolved;
+
+    private static Method hasCurioMethod() {
+        if (!hasCurioResolved) {
+            hasCurioResolved = true;
+            hasCurioMethod = handlerMethod("hasCurio");
+        }
+        return hasCurioMethod;
+    }
+
+    private static Method getCurioStackMethod;
+    private static boolean getCurioStackResolved;
+
+    private static Method getCurioStackMethod() {
+        if (!getCurioStackResolved) {
+            getCurioStackResolved = true;
+            getCurioStackMethod = handlerMethod("getCurioStack");
+        }
+        return getCurioStackMethod;
     }
 
     /**

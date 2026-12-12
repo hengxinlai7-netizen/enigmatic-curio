@@ -121,12 +121,11 @@ public final class ScrollDamageHandler {
             if (percent == 0.0D) {
                 return;
             }
-            // ③ 与地狱刃片同口径:直接攻击类型全额,其余半额;都是乘法
-            // 1.1.8:不再分两档 —— 所有伤害类型一律全额增伤。
-            double factor = percent / 100.0D;
+            // ③ 地狱刃片口径:直接攻击全额,其它来源半额;都按乘法结算
+            double factor = (isNemesis(source) ? 1.0D : NON_NEMESIS_FACTOR) * percent / 100.0D;
             double multiplier = 1.0D + factor;
-            if (!(multiplier > 0.0D)) {
-                return;   // 负到把伤害抹平(percent 下限 -100)就按 0 处理,不做反向加血
+            if (multiplier < 0.0D) {
+                return;
             }
             float result = (float) (amount * multiplier);
             if (!Float.isFinite(result)) {
@@ -180,7 +179,7 @@ public final class ScrollDamageHandler {
                 return;
             }
             LAST_LOG.put(type, now);
-            DebugLog.infoAlways("[万钧之护] 全伤加成 x%s 原始=%s 最终=%s 类型=%s",
+            DebugLog.info("[万钧之护] 全伤加成 x%s 原始=%s 最终=%s 类型=%s",
                 multiplierText(multiplier), amountText(before), amountText(after), type);
         }
         catch (RuntimeException | LinkageError ignored) {

@@ -6,7 +6,7 @@
   "tooltip.enigmaticcurio.revival_leaf.effect": "Its creative flight can be turned off (other Dragon Head bonuses remain)",
   "tooltip.enigmaticcurio.revival_leaf.key": "Ctrl + Left Click to toggle · %s",
 
-  "tooltip.enigmaticcurio.berserk.effect": "Health locked at %s (fake bar: damage is taken from it, healing is void)",
+  "tooltip.enigmaticcurio.berserk.effect": "Health compressed to %s (fake bar: damage is taken from it, healing is void)",
   "tooltip.enigmaticcurio.berserk.key": "Ctrl + Left Click to toggle · %s",
 
   "tooltip.enigmaticcurio.books.locked": "Locked: right click will not open it",

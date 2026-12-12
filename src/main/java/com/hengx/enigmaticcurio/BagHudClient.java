@@ -116,7 +116,7 @@ public final class BagHudClient {
             }
             lastNote = text;
             lastNoteMillis = now;
-            DebugLog.infoAlways("[书袋诊断] 客户端 tooltip 数据来源={} 条目数={} 包缓存={} NBT 通道见服务端日志",
+            DebugLog.info("[书袋诊断] 客户端 tooltip 数据来源={} 条目数={} 包缓存={} NBT 通道见服务端日志",
                 source, count, cache == null ? "从未收到" : (lastAcceptMillis == 0L ? "?" : "已收到"));
         }
         catch (RuntimeException | LinkageError ignored) {

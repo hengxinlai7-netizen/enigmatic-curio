@@ -3,22 +3,9 @@ package com.hengx.enigmaticcurio;
 /**
  * 「血战沙场之证」假血条的**伤害分配算术**。
  *
- * <p>纯函数、不 import 任何 Minecraft 类 —— 这样这段"最不能算错"的算术可以直接在
- * JVM 里单独跑(见 {@code tools/BloodbathDamageCheck.java}),不用起游戏。</p>
- *
- * <h2>为什么需要它</h2>
- * <p>1.20.1 里**伤害吸收(absorption / 金心)是在 {@code Player#actuallyHurt} 里扣的**,
- * 而 {@code LivingHurtEvent} 是在这个方法<b>最开头</b>被 {@code ForgeHooks.onLivingHurt}
- * 触发的。假血条方案要 {@code setCanceled(true)} 来拦住真血,一 cancel 原版那段吸收代码就
- * 再也跑不到 —— 这就是"戴着勋章金心永远不消耗"的根因。所以吸收必须由我们自己按原版**同样的
- * 顺序**在这之前扣掉:吸收 → 假血 → 真血。</p>
- *
- * <p>分配规则:</p>
- * <ul>
- *   <li>{@code absorbed = min(absorption, amount)} —— 金心最多只能吃下"这一下"的全部伤害;</li>
- *   <li>{@code overflow = amount - absorbed} —— 只有金心吃不完的部分才轮到假血条;</li>
- *   <li>假血扣完若 {@code ≤ 0} 才真正死亡(锁血语义不变)。</li>
- * </ul>
+ * <p>Pure helpers for validating damage values and fake-health thresholds. Production damage handling runs
+ * at {@code LivingDamageEvent}, after vanilla armor, enchantment protection and absorption have produced
+ * the final damage amount.</p>
  */
 public final class BloodbathDamage {
 

@@ -43,14 +43,10 @@ public final class AdventureCharmHandler {
                 return;
             }
             boolean converted = false;
-            for (ItemStack s : player.getInventory().items) {
-                if (!s.isEmpty() && s.is(charm)) {
-                    s.shrink(1);
-                    converted = true;
-                    break;
-                }
-            }
-            if (!converted && !player.getOffhandItem().isEmpty() && player.getOffhandItem().is(charm)) {
+            if (player.getMainHandItem().is(charm)) {
+                player.getMainHandItem().shrink(1);
+                converted = true;
+            } else if (player.getOffhandItem().is(charm)) {
                 player.getOffhandItem().shrink(1);
                 converted = true;
             }

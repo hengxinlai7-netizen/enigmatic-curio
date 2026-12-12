@@ -9,7 +9,10 @@
     "EnderChestBlockMenuMixin",
     "EnderRingLargeMenuMixin",
     "EnchantmentHelperSweepMixin",
-    "FourthCurseMixin"
+    "FourthCurseMixin",
+    "BloodbathPlayerHealthMixin",
+    "BloodbathSetHealthMixin",
+    "BloodbathHealthDataMixin"
   ],
   "client": [],
   "injectors": {

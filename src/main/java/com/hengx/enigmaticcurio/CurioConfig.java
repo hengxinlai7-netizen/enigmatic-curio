@@ -23,6 +23,7 @@ public final class CurioConfig {
 
     // 扩展
     public static final ForgeConfigSpec.BooleanValue BLOODBATH_ENABLED;
+    /** 旧版固定锁血设置，保留用于兼容；新模式设置见 BloodbathConfig。 */
     public static final ForgeConfigSpec.DoubleValue BLOODBATH_LOCK_VALUE;
     public static final ForgeConfigSpec.BooleanValue ENGINE_GUARD;
     public static final ForgeConfigSpec.BooleanValue RING_ENHANCED;
@@ -30,6 +31,7 @@ public final class CurioConfig {
     public static final ForgeConfigSpec.BooleanValue ADVENTURE_CHARM_MINING;
     public static final ForgeConfigSpec.BooleanValue ADVENTURE_CHARM_CONVERT;
     public static final ForgeConfigSpec.BooleanValue FORGER_GEM_MAX;
+    public static final ForgeConfigSpec.BooleanValue FORGER_GEM_CREATIVE_MAX;
     public static final ForgeConfigSpec.BooleanValue SCALE_ENABLED;
     public static final ForgeConfigSpec.BooleanValue SCALE_LIGHTNING;
     public static final ForgeConfigSpec.BooleanValue SCALE_RESTORE_SWEEP;
@@ -70,7 +72,7 @@ public final class CurioConfig {
         b.comment("神秘遗物扩展").push("addons");
         BLOODBATH_ENABLED = b.comment("血战沙场之证:假血条锁血,可游戏内切换(Ctrl+左键)。默认 true。")
             .define("bloodbathEnabled", true);
-        BLOODBATH_LOCK_VALUE = b.comment("血战沙场之证:锁到多少点生命值。下限 0.5(写 0 会直接死亡)。默认 1。")
+        BLOODBATH_LOCK_VALUE = b.comment("旧版固定压血值。新设置见 enigmaticcurio-bloodbath.toml；新文件 fixedValue 默认继承此值。")
             .defineInRange("bloodbathLockValue", 1.0D, 0.5D, 1024.0D);
         ENGINE_GUARD = b.comment("取消失落引擎的雷击惩罚。默认 true。")
             .define("engineGuard", true);
@@ -82,9 +84,13 @@ public final class CurioConfig {
             .define("adventureCharmConvert", true);
         FORGER_GEM_MAX = b.comment("锻造者宝石:铁砧上两本书共有且同为一级的每个附魔都直接升满级(支持多词条书)。默认 true。")
             .define("forgerGemMax", true);
-        SCALE_ENABLED = b.comment("万钧之护:总开关。关掉后雷击与加成都不生效,完全回到扩展原样。默认 true。",
+        FORGER_GEM_CREATIVE_MAX = b.comment(
+            "锻造者宝石升级上限:true = 当前环境实际上限(原版与神化取大,即铁砧/创造栏显示的最高级,默认);",
+            "false = 只用原版 Enchantment#getMaxLevel()。")
+            .define("forgerGemCreativeMax", true);
+        SCALE_ENABLED = b.comment("万钧之护:总开关。关掉后雷击与加成都不生效,完全回到扩展原样。默认 false。",
                 "改完立即生效(不需要重启游戏);启动/重载时会在日志里打一条当前值(需 debugLog=true)。")
-            .define("scaleEnabled", true);
+            .define("scaleEnabled", false);
         SCALE_LIGHTNING = b.comment("万钧之护:雷击效果。关掉后攻击不再累积电荷、目标身上残留的电荷也会被清掉,",
                 "到落雷那一刻还会再核一次开关 —— 所以关掉之后一定不会再有雷(护甲穿透照旧)。默认 true。",
                 "除此之外每一件卷轴还能单独用 Ctrl+左键 切换(NBT enigmaticcurio:thunderOff)。",

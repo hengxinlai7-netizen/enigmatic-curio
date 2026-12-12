@@ -40,7 +40,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
  * </ul>
  * 所以效果是"按住 Shift / 其它模组取消"依旧照旧,只有扩展自己那两处被放行。
  */
-@Mixin(targets = "auviotre.enigmatic.addon.handlers.AddonEventHandler")
+@Mixin(value = auviotre.enigmatic.addon.handlers.AddonEventHandler.class, remap = false)
 public class AddonMiningMixin {
 
     private static final String SET_CANCELED =

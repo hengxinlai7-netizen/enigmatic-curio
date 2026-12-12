@@ -3,13 +3,13 @@ package com.hengx.enigmaticcurio.mixin;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.core.NonNullList;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,16 +30,17 @@ import net.minecraft.world.item.ItemStack;
  * <p>**容器类型不变**:所有调用 {@code player.getEnderChestInventory()} 的模组自动看到 54 格;
  * 存档仍走原版 {@code EnderItems} 列表(按槽位索引),旧档 27 格照常加载,新格为空。</p>
  */
-@Mixin(SimpleContainer.class)
+@Pseudo
+@Mixin(targets = "net.minecraft.world.SimpleContainer", remap = false)
 public class EnderChestExpansionMixin {
 
     @Mutable
-    @Shadow
+    @Shadow(remap = false)
     @Final
     private int f_19146_;
 
     @Mutable
-    @Shadow
+    @Shadow(remap = false)
     @Final
     private NonNullList<ItemStack> f_19147_;
 

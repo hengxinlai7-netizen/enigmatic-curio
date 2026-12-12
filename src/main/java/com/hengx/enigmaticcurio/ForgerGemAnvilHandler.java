@@ -114,7 +114,10 @@ public final class ForgerGemAnvilHandler {
                     Enchantment ench = byId.get(id);
                     int vanillaMax = ench == null ? 1 : ench.getMaxLevel();
                     int apothMax = ench == null ? -1 : apothMaxLevel(ench);
-                    cached = new int[] {vanillaMax, apothMax, Math.max(vanillaMax, apothMax)};
+                    // 默认"游戏最高级"= 原版附魔上限;开启 creativeMax 才取两者较大值
+                    int targetMax = ForgerGemMax.choose(vanillaMax, apothMax,
+                            CurioConfig.FORGER_GEM_CREATIVE_MAX.get());
+                    cached = new int[] {vanillaMax, apothMax, targetMax};
                     maxes.put(id, cached);
                 }
                 return cached[2];
@@ -137,6 +140,30 @@ public final class ForgerGemAnvilHandler {
             out.setCount(1);
             // 取出附魔表,逐条把目标附魔"替换"为上限级,再写回(不是额外多挂一条)
             Map<Enchantment, Integer> enchants = EnchantmentHelper.getEnchantments(out);
+            // 接管事件输出后，必须先保留普通铁砧本来会合并的右槽附魔；否则复制左槽会
+            // 静默丢掉法术附魔等第三方附魔，或把右槽较高等级覆盖掉。
+            for (Map.Entry<Enchantment, Integer> rightEntry : rightEnch.entrySet()) {
+                Enchantment rightEnchantment = rightEntry.getKey();
+                String id = idOf(rightEnchantment);
+                Integer leftLevel = enchants.get(rightEnchantment);
+                if (leftLevel == null) {
+                    boolean compatible = true;
+                    for (Enchantment existing : enchants.keySet()) {
+                        if (!rightEnchantment.isCompatibleWith(existing)) {
+                            compatible = false;
+                            break;
+                        }
+                    }
+                    if (compatible) {
+                        enchants.put(rightEnchantment, rightEntry.getValue());
+                    }
+                } else if (!changes.containsKey(id)) {
+                    int rightLevel = rightEntry.getValue();
+                    int mergeMax = Math.max(rightEnchantment.getMaxLevel(), apothMaxLevel(rightEnchantment));
+                    int mergedLevel = UpgradePlan.mergeAnvilLevel(leftLevel, rightLevel, mergeMax);
+                    enchants.put(rightEnchantment, mergedLevel);
+                }
+            }
             int cost = 1;
             for (Map.Entry<String, Integer> change : changes.entrySet()) {
                 Enchantment ench = byId.get(change.getKey());

@@ -1,6 +1,7 @@
 package com.hengx.enigmaticcurio.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -8,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.hengx.enigmaticcurio.ScrollHandler;
 
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
  * 撤掉「万钧之护」原本的"+100% 横扫伤害"。
@@ -40,7 +40,8 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
  * {@code LivingHurtEvent} 的那一次乘法 —— 与旧版"攻击力 +100% 再乘原版横扫比例"的结果一致
  * (旧:攻击力×2 → 横扫×2;新:横扫按原攻击力算 → 伤害×2)。</p>
  */
-@Mixin(value = EnchantmentHelper.class, priority = 500)
+@Pseudo
+@Mixin(targets = "net.minecraft.world.item.enchantment.EnchantmentHelper", remap = false, priority = 500)
 public class EnchantmentHelperSweepMixin {
 
     @Inject(method = "m_44821_(Lnet/minecraft/world/entity/LivingEntity;)F",

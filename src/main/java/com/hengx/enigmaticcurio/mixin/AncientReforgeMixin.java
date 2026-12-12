@@ -34,7 +34,7 @@ import net.minecraft.world.entity.player.Player;
  * <p>进方法就打一条(<b>不受 {@code debugLog} 门控</b>、5 秒节流),命中归零再打一条。
  * 这样下次看日志就能立刻区分"根本没进这个类(选错菜单)"和"进了但判断没通过"。</p>
  */
-@Mixin(targets = "com.ianm1647.ancientreforging.screen.AncientReforgingMenu")
+@Mixin(value = com.ianm1647.ancientreforging.screen.AncientReforgingMenu.class, remap = false)
 public abstract class AncientReforgeMixin {
 
     /** {@code AncientReforgingMenu#player}(模组自己的字段名,remap = false)。 */

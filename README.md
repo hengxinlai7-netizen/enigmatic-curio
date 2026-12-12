@@ -57,6 +57,46 @@ MIT
 
 ## 更新记录
 
+完整逐版记录见 [CHANGELOG.md](CHANGELOG.md)，产物见 [Releases](https://github.com/hengxinlai7-netizen/enigmatic-curio/releases)。
+
+### 1.1.20
+
+**复苏之叶：飞行开关重做**
+
+* 开关关闭时不再硬清飞行，而是交给扩展自己的倒计时结束叶子飞行。
+* 只回收**本处理器授予**的叶子飞行记录；若飞行护符等其它来源仍提供创造飞行属性，就放弃回收，保留共享的飞行状态与能力同步。
+* 字段写入由 `@Redirect` 接管，回收前检查 AttributesLib 的创造飞行属性。
+* 新增 `RevivalLeafSelfTest`：真实玩家 + 能力注入验证开关与共享飞行。
+
+### 1.1.18 / 1.1.19
+
+**审计修复批次**
+
+* **锻造者宝石升级上限可选**：`forgerGemCreativeMax` 默认取「环境实际上限」（原版与神化 `EnchHooks#getMaxLevel` 取大），关闭后只用原版 `Enchantment#getMaxLevel()`；新增纯逻辑 `ForgerGemMax` 与 `ForgerGemSelfTest`。
+* **失落引擎只拦自己的闪电**：只取消佩戴者自身受到的闪电伤害，不拦截雷电实体，避免干扰附近玩家的引雷、转化等机制；`LivingDamageEvent` HIGHEST 兜底防绕过；拦截日志 3 秒节流、不受 `debugLog` 门控。
+* **万钧之护每击日志默认静默**：`[万钧之护] 全伤加成` 由 `infoAlways` 改为 `debugLog` 门控，正式版不再刷屏。
+* **血战简化**：每 tick 同步改为事件驱动 + 20 tick 兜底；伤害分配只保留必要分支。
+* **可选 Mixin 注解规范化**：`AddonMining` / `AddonPunishedState` / `AncientReforge` / `AugmentingSigil` 改为 `value =` 形式，消除注解处理器告警。
+* 新增 `BloodbathSelfTest`：真实 FakePlayer + Curios 能力 + 各血量写入通道回归。
+
+### 1.1.17
+
+**血战沙场之证：压血双模式 + 复活保护**
+
+* 新增独立配置 `config/enigmaticcurio-bloodbath.toml`：
+  * `mode = fixed | percent`
+  * `fixedValue`（点生命）/ `percent`（最大生命百分比）
+  * 旧 `bloodbathLockValue` 保留兼容
+* 复活宽限改为 **20 tick**，以游戏刻截止判定，不再依赖 `tickCount < 100`。
+* 治疗拦截三层：`LivingHealEvent`、`LivingEntity#setHealth`、`SynchedEntityData#set`（含 `force` 两参/三参）。
+* 内部血量同步走 Player 类内桥方法，避免自拦，也避开按调用类判断的防御模组。
+* 万钧之护总开关 `scaleEnabled` 默认改为 `false`。
+* `Superposition` 反射方法缓存，减少热点路径开销。
+
+### 1.1.11 – 1.1.16
+
+该区间未在仓库建立独立版本记录（发布时未附说明）；相关改动已并入 1.1.17 起的条目。
+
 ### 1.1.9
 
 * **前置收窄为「神秘遗物 + Curios」**：`mods.toml` 里 `enigmaticlegacy` / `curios` 改为

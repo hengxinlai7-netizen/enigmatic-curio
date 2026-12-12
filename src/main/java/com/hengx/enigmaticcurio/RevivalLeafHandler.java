@@ -3,9 +3,14 @@ package com.hengx.enigmaticcurio;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * 复苏之叶的飞行开关。
@@ -25,8 +30,9 @@ import net.minecraftforge.registries.ForgeRegistries;
  * 只要别的模组在同一 tick 里也置 true(尤其它每 tick 都置),我们那一脚就会把它踩掉;再顺手写
  * {@code flying = false} / 调 {@code onUpdateAbilities()} 更是把玩家直接踢下飞行。</p>
  *
- * <p>现在 {@code mayfly} 的写入点本身被 {@code @Redirect} 拦下:开关关闭时<b>根本不执行</b>扩展那次
- * 授予,于是不存在"撤销",也就不可能撤到别人的飞行 —— 我们从头到尾没碰过别的来源写下的值。</p>
+ * <p>开关关闭时让扩展按倒计时结束叶子飞行。字段写入由 {@code @Redirect} 接管：
+ * 只回收本处理器记录的叶子授予，并在回收前检查 AttributesLib 的创造飞行属性。
+ * 若飞行护符等来源仍提供该属性，就放弃叶子的授予记录，保留共享的飞行状态和能力同步。</p>
  *
  * <h2>触发方式:Ctrl + 左键(客户端识手势 → 网络包 → 服务端写 NBT)</h2>
  * <p>以前的「潜行 + 右键」已作废:潜行右键会被 <b>Curios 抢去佩戴饰品</b>,开关根本点不到。
@@ -56,7 +62,24 @@ public final class RevivalLeafHandler {
      *   <li>顺序上 HEAD 一定先于同一次调用里的字段写入执行(Mixin 注入的是方法最开头)。</li>
      * </ul>
      */
-    private static final ThreadLocal<Boolean> SUPPRESS = new ThreadLocal<>();
+    private static final ResourceLocation CREATIVE_FLIGHT_ID =
+            new ResourceLocation("attributeslib", "creative_flight");
+
+    private static final Map<Player, Boolean> LEAF_GRANTED =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final ThreadLocal<FlightCall> FLIGHT_CALL = new ThreadLocal<>();
+
+    private static final class FlightCall {
+        private final Player player;
+        private final boolean suppressed;
+        private boolean changedAbilities;
+        private boolean revokingLeafGrant;
+
+        private FlightCall(Player player, boolean suppressed) {
+            this.player = player;
+            this.suppressed = suppressed;
+        }
+    }
 
     private RevivalLeafHandler() {
     }
@@ -107,35 +130,18 @@ public final class RevivalLeafHandler {
         }
     }
 
-    /**
-     * 玩家身上这一件术石是否处于"关闭飞行"状态。
-     *
-     * <p>先查**饰品槽里戴着的那一件**(复苏之叶是术石类 curio,戴着的时候不在
-     * {@code player.getInventory()} 里,旧版只扫背包,戴着时开关就"没反应"),再查背包与副手。</p>
-     */
+    /** 当前佩戴的复苏之叶是否关闭飞行；背包里的备用叶子不影响已佩戴叶子。 */
     public static boolean flightDisabled(Player player) {
         if (player == null) {
             return false;
         }
         try {
             Item leaf = Superposition.item(LEAF_ID.toString());
-            if (leaf != null) {
-                ItemStack worn = Superposition.getCurioStack(player, leaf);
-                if (!worn.isEmpty() && isDisabled(worn)) {
-                    return true;
-                }
+            if (leaf == null) {
+                return false;
             }
-            for (ItemStack s : player.getInventory().items) {
-                if (isLeaf(s) && isDisabled(s)) {
-                    return true;
-                }
-            }
-            for (ItemStack s : player.getInventory().offhand) {
-                if (isLeaf(s) && isDisabled(s)) {
-                    return true;
-                }
-            }
-            return false;
+            ItemStack worn = Superposition.getCurioStack(player, leaf);
+            return !worn.isEmpty() && isDisabled(worn);
         }
         catch (RuntimeException | LinkageError ignored) {
             return false;
@@ -146,36 +152,103 @@ public final class RevivalLeafHandler {
     // 供 RevivalLeafFlightMixin 使用
     // ------------------------------------------------------------------
 
-    /**
-     * {@code handleFlight} 的 HEAD:算一次"这次调用要不要压制",整次调用复用。
-     * <p>只算一次而不是每个写入点各扫一遍 NBT,既省开销也保证同一次调用里三次裁决完全一致。</p>
-     */
     public static void enterHandleFlight(Player player) {
+        boolean disabled;
         try {
-            SUPPRESS.set(player != null && flightDisabled(player));
+            disabled = player != null && flightDisabled(player);
         }
         catch (RuntimeException | LinkageError ignored) {
-            SUPPRESS.set(Boolean.FALSE);   // 出错一律放行 = 扩展原行为
+            disabled = false;
+        }
+        FLIGHT_CALL.set(new FlightCall(player, disabled));
+    }
+
+    public static void enterUnequipFlight(Player player) {
+        FLIGHT_CALL.set(new FlightCall(player, false));
+    }
+
+    public static void exitHandleFlight(Player player, Integer timer) {
+        try {
+            if (player != null && (timer == null || timer <= 0)) {
+                LEAF_GRANTED.remove(player);
+            }
+        }
+        finally {
+            FLIGHT_CALL.remove();
         }
     }
 
-    /** {@code handleFlight} 的 RETURN:清掉本次记录。 */
-    public static void exitHandleFlight() {
+    public static void exitUnequipFlight(Player player) {
         try {
-            SUPPRESS.remove();
+            if (player != null) {
+                LEAF_GRANTED.remove(player);
+            }
         }
-        catch (RuntimeException | LinkageError ignored) {
-            // 忽略
+        finally {
+            FLIGHT_CALL.remove();
         }
     }
 
-    /**
-     * 本次 {@code handleFlight} 是否压制对玩家能力({@code mayfly} / {@code flying} /
-     * {@code onUpdateAbilities})的写入。
-     *
-     * @return {@code true} = 开关关闭,跳过扩展这次写入;{@code false} = 开关打开(或没记录到玩家),原样放行
-     */
     public static boolean suppressed() {
-        return Boolean.TRUE.equals(SUPPRESS.get());
+        FlightCall call = FLIGHT_CALL.get();
+        return call != null && call.suppressed;
+    }
+
+    /** Called only at RevivalLeaf's mayfly field writes. */
+    public static boolean allowMayflyWrite(boolean value) {
+        FlightCall call = FLIGHT_CALL.get();
+        if (call == null) {
+            return true;
+        }
+        if (value) {
+            if (call.player != null) {
+                LEAF_GRANTED.put(call.player, Boolean.TRUE);
+            }
+            call.changedAbilities = true;
+            return true;
+        }
+        if (call.player == null) {
+            return false;
+        }
+        if (hasCreativeFlight(call.player)) {
+            LEAF_GRANTED.remove(call.player);
+            return false;
+        }
+        if (LEAF_GRANTED.remove(call.player) == null) {
+            return false;
+        }
+        call.revokingLeafGrant = true;
+        call.changedAbilities = true;
+        return true;
+    }
+
+    /** 复苏之叶 curioTick 的植物减速只在它自己的飞行开关开启时运行。 */
+    public static boolean allowPlantFlightDrag(Player player) {
+        try {
+            return player == null || !flightDisabled(player);
+        }
+        catch (RuntimeException | LinkageError ignored) {
+            return true;
+        }
+    }
+
+    private static boolean hasCreativeFlight(Player player) {
+        try {
+            Attribute attribute = ForgeRegistries.ATTRIBUTES.getValue(CREATIVE_FLIGHT_ID);
+            return attribute != null && player.getAttributeValue(attribute) > 0.0D;
+        }
+        catch (RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    public static boolean allowFlyingWrite(boolean value) {
+        FlightCall call = FLIGHT_CALL.get();
+        return call == null || value || call.revokingLeafGrant;
+    }
+
+    public static boolean allowAbilitySync() {
+        FlightCall call = FLIGHT_CALL.get();
+        return call == null || call.changedAbilities;
     }
 }

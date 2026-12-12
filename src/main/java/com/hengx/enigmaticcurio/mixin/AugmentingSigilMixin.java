@@ -35,7 +35,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>进方法、退还符石都打一条**不受 {@code debugLog} 门控**的日志(5 秒节流),
  * 下次看日志就能确认"到底进没进这个类"。</p>
  */
-@Mixin(targets = "dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu")
+@Mixin(value = dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu.class, remap = false)
 public abstract class AugmentingSigilMixin {
 
     /** 强化符石槽(神化自己的方法)。 */

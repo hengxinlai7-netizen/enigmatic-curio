@@ -1,16 +1,21 @@
 package com.hengx.enigmaticcurio.mixin;
 
+import java.util.Map;
+
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.hengx.enigmaticcurio.RevivalLeafHandler;
 
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import top.theillusivec4.curios.api.SlotContext;
 
 /**
  * 复苏之叶:开关关闭时<b>不让扩展授予飞行</b>(方案 A),而不是事后把 {@code mayfly} 撤回。
@@ -63,69 +68,118 @@ import net.minecraft.world.entity.player.Player;
  * 写成官方名反而在运行期对不上(没有任何东西会去 remap 它)。</p>
  *
  * <h2>为什么这样不可能误伤别的飞行来源</h2>
- * <p>开关关闭 且 玩家戴着/带着复苏之叶 时,本 mixin 让 {@code handleFlight} 对玩家能力的<b>所有</b>写入
- * ({@code mayfly}、{@code flying}、{@code onUpdateAbilities()})全部跳过;开关打开时三条 {@code @Redirect}
- * 原样转调,扩展行为与未装本模组时逐指令一致。我们既不记录也不比较"是不是自己给的",
- * 因为我们已经<b>没有撤销这个动作</b>了——别人的 {@code mayfly} 我们从来没写过,自然踩不掉。</p>
+ * <p>开关关闭时把 {@code hasPlantBy} 结果压成 {@code false}，让扩展进入自己的倒计时撤销分支：
+ * 如果它曾授予飞行，会在最多 5 tick 内按原逻辑收回；若能力来自创造、旁观或其他来源，
+ * {@code flyMap} 没有叶子授予记录，扩展不会执行撤销。不要拦截扩展的撤销写入，否则叶子授予的飞行会残留。</p>
  *
  * <p>{@code require = 0}:扩展缺席或将来改了这个方法时,注入静默不生效(退回扩展原行为),不会让游戏崩。</p>
  */
 @Mixin(auviotre.enigmatic.addon.contents.items.RevivalLeaf.class)
 public class RevivalLeafFlightMixin {
 
-    /** HEAD:把"本次调用是否被开关压制"算出来并记住(供下面三个 {@code @Redirect} 读)。 */
+    @Shadow(remap = false)
+    private Map<Player, Integer> flyMap;
+
+    @Shadow(remap = false)
+    private boolean hasPlantBy(Player player) {
+        throw new AssertionError();
+    }
+
     @Inject(method = "handleFlight", at = @At("HEAD"), remap = false, require = 0)
     private void enigmaticcurio$enter(Player player, CallbackInfo ci) {
         RevivalLeafHandler.enterHandleFlight(player);
     }
 
-    /** RETURN:清掉本次记录(不撤销任何东西)。 */
     @Inject(method = "handleFlight", at = @At("RETURN"), remap = false, require = 0)
     private void enigmaticcurio$exit(Player player, CallbackInfo ci) {
-        RevivalLeafHandler.exitHandleFlight();
+        RevivalLeafHandler.exitHandleFlight(player, this.flyMap == null ? null : this.flyMap.get(player));
     }
 
-    /**
-     * 拦住 {@code mayfly} 的写入(两处:0x17 授予 {@code true}、0x87 撤销 {@code false})。
-     * <p>开关关闭 → 一条都不写,玩家的 {@code mayfly} 保持原样(谁给的就是谁的)。</p>
-     */
+    @Redirect(method = "handleFlight",
+        at = @At(value = "INVOKE",
+            target = "Lauviotre/enigmatic/addon/contents/items/RevivalLeaf;hasPlantBy(Lnet/minecraft/world/entity/player/Player;)Z"),
+        remap = false, require = 0)
+    private boolean enigmaticcurio$hasPlantBy(auviotre.enigmatic.addon.contents.items.RevivalLeaf leaf,
+                                               Player player) {
+        return !RevivalLeafHandler.suppressed() && this.hasPlantBy(player);
+    }
+
+    @Redirect(method = "curioTick",
+        at = @At(value = "INVOKE",
+            target = "Lauviotre/enigmatic/addon/contents/items/RevivalLeaf;hasPlantBy(Lnet/minecraft/world/entity/player/Player;)Z"),
+        remap = false, require = 0)
+    private boolean enigmaticcurio$plantFlightDrag(auviotre.enigmatic.addon.contents.items.RevivalLeaf leaf,
+                                                      Player player) {
+        return RevivalLeafHandler.allowPlantFlightDrag(player) && this.hasPlantBy(player);
+    }
+
     @Redirect(method = "handleFlight",
         at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
             target = "Lnet/minecraft/world/entity/player/Abilities;f_35936_:Z"),
         remap = false, require = 0)
     private void enigmaticcurio$mayfly(Abilities abilities, boolean value) {
-        if (RevivalLeafHandler.suppressed()) {
-            return;
+        if (RevivalLeafHandler.allowMayflyWrite(value)) {
+            abilities.mayfly = value;
         }
-        abilities.mayfly = value;
     }
 
-    /**
-     * 拦住 {@code flying} 的写入(0x8f,扩展自己撤销时会顺手把玩家踢下飞行)。
-     * <p>开关关闭 → 不写,正在飞的人不会因为这条指令掉下去。</p>
-     */
     @Redirect(method = "handleFlight",
         at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
             target = "Lnet/minecraft/world/entity/player/Abilities;f_35935_:Z"),
         remap = false, require = 0)
     private void enigmaticcurio$flying(Abilities abilities, boolean value) {
-        if (RevivalLeafHandler.suppressed()) {
-            return;
+        if (RevivalLeafHandler.allowFlyingWrite(value)) {
+            abilities.flying = value;
         }
-        abilities.flying = value;
     }
 
-    /**
-     * 拦住能力同步包(0x1b、0x92 的 {@code onUpdateAbilities()})。
-     * <p>开关关闭 → 不发包,免得把别处刚设好的飞行状态用一包旧能力顶掉。</p>
-     */
     @Redirect(method = "handleFlight",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;m_6885_()V"),
         remap = false, require = 0)
     private void enigmaticcurio$onUpdateAbilities(Player player) {
-        if (RevivalLeafHandler.suppressed()) {
-            return;
+        if (RevivalLeafHandler.allowAbilitySync()) {
+            player.onUpdateAbilities();
         }
-        player.onUpdateAbilities();
+    }
+
+    @Inject(method = "onUnequip", at = @At("HEAD"), remap = false, require = 0)
+    private void enigmaticcurio$enterUnequip(SlotContext context, ItemStack newStack, ItemStack stack,
+                                               CallbackInfo ci) {
+        RevivalLeafHandler.enterUnequipFlight(context.entity() instanceof Player player ? player : null);
+    }
+
+    @Inject(method = "onUnequip", at = @At("RETURN"), remap = false, require = 0)
+    private void enigmaticcurio$exitUnequip(SlotContext context, ItemStack newStack, ItemStack stack,
+                                              CallbackInfo ci) {
+        RevivalLeafHandler.exitUnequipFlight(context.entity() instanceof Player player ? player : null);
+    }
+
+    @Redirect(method = "onUnequip",
+        at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
+            target = "Lnet/minecraft/world/entity/player/Abilities;f_35936_:Z"),
+        remap = false, require = 0)
+    private void enigmaticcurio$unequipMayfly(Abilities abilities, boolean value) {
+        if (RevivalLeafHandler.allowMayflyWrite(value)) {
+            abilities.mayfly = value;
+        }
+    }
+
+    @Redirect(method = "onUnequip",
+        at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
+            target = "Lnet/minecraft/world/entity/player/Abilities;f_35935_:Z"),
+        remap = false, require = 0)
+    private void enigmaticcurio$unequipFlying(Abilities abilities, boolean value) {
+        if (RevivalLeafHandler.allowFlyingWrite(value)) {
+            abilities.flying = value;
+        }
+    }
+
+    @Redirect(method = "onUnequip",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;m_6885_()V"),
+        remap = false, require = 0)
+    private void enigmaticcurio$unequipSync(Player player) {
+        if (RevivalLeafHandler.allowAbilitySync()) {
+            player.onUpdateAbilities();
+        }
     }
 }
