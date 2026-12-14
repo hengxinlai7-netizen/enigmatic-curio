@@ -31,8 +31,8 @@ import java.util.WeakHashMap;
  * {@code flying = false} / 调 {@code onUpdateAbilities()} 更是把玩家直接踢下飞行。</p>
  *
  * <p>开关关闭时让扩展按倒计时结束叶子飞行。字段写入由 {@code @Redirect} 接管：
- * 只回收本处理器记录的叶子授予，并在回收前检查 AttributesLib 的创造飞行属性。
- * 若飞行护符等来源仍提供该属性，就放弃叶子的授予记录，保留共享的飞行状态和能力同步。</p>
+ * 只回收本处理器记录的叶子授予；回收前保留创造/旁观模式及 AttributesLib 的创造飞行属性。
+ * 其他模组若只改同一个 {@code mayfly} boolean，且在叶子授予后才赋予飞行，游戏没有通用 API 能区分来源，本处理器也无法可靠识别该授予。</p>
  *
  * <h2>触发方式:Ctrl + 左键(客户端识手势 → 网络包 → 服务端写 NBT)</h2>
  * <p>以前的「潜行 + 右键」已作废:潜行右键会被 <b>Curios 抢去佩戴饰品</b>,开关根本点不到。
@@ -201,10 +201,12 @@ public final class RevivalLeafHandler {
             return true;
         }
         if (value) {
-            if (call.player != null) {
+            // The leaf only claims ownership when it changes mayfly from false to true.
+            // If another source already granted the shared ability, leave that grant unowned.
+            if (call.player != null && !call.player.getAbilities().mayfly) {
                 LEAF_GRANTED.put(call.player, Boolean.TRUE);
+                call.changedAbilities = true;
             }
-            call.changedAbilities = true;
             return true;
         }
         if (call.player == null) {
@@ -235,7 +237,8 @@ public final class RevivalLeafHandler {
     private static boolean hasCreativeFlight(Player player) {
         try {
             Attribute attribute = ForgeRegistries.ATTRIBUTES.getValue(CREATIVE_FLIGHT_ID);
-            return attribute != null && player.getAttributeValue(attribute) > 0.0D;
+            return player.isCreative() || player.isSpectator()
+                    || (attribute != null && player.getAttributeValue(attribute) > 0.0D);
         }
         catch (RuntimeException | LinkageError ignored) {
             return false;

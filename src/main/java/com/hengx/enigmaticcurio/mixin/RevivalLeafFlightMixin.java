@@ -60,17 +60,17 @@ import top.theillusivec4.curios.api.SlotContext;
  * </ol>
  *
  * <h2>为什么用 SRG 名 + {@code remap = false}</h2>
- * <p>本工程没有 mixin gradle 插件、发布的 jar 里也没有 refmap(已核对 {@code enigmaticcurio-1.1.0.jar}),
- * 所以 {@code @At} 的 target 串在运行期是<b>原样使用</b>的。扩展是第三方模组,发布 jar 里对 MC 成员的引用
- * 已经是 SRG 名({@code f_35936_} = mayfly、{@code f_35935_} = flying、{@code m_6885_} = onUpdateAbilities,
- * 见 {@code srg_to_official_1.20.1.tsrg}),因此这里直接写 SRG 名,和工程里
- * {@code EnchantmentHelperSweepMixin} 的做法一致。
- * 写成官方名反而在运行期对不上(没有任何东西会去 remap 它)。</p>
+ * <p>发布构建启用 MixinGradle 并生成 refmap。这里接管的是第三方扩展字节码中的 MC 成员引用；
+ * 扩展 jar 内这些引用已是 SRG 名({@code f_35936_} = mayfly、{@code f_35935_} = flying、
+ * {@code m_6885_} = onUpdateAbilities,见 {@code srg_to_official_1.20.1.tsrg})。
+ * 因此这些目标串需要 {@code remap = false} 并直接使用 SRG 名，与工程里的
+ * {@code EnchantmentHelperSweepMixin} 做法一致。</p>
  *
- * <h2>为什么这样不可能误伤别的飞行来源</h2>
+ * <h2>保留可识别的其它飞行来源与边界</h2>
  * <p>开关关闭时把 {@code hasPlantBy} 结果压成 {@code false}，让扩展进入自己的倒计时撤销分支：
- * 如果它曾授予飞行，会在最多 5 tick 内按原逻辑收回；若能力来自创造、旁观或其他来源，
- * {@code flyMap} 没有叶子授予记录，扩展不会执行撤销。不要拦截扩展的撤销写入，否则叶子授予的飞行会残留。</p>
+ * 若它曾授予飞行，会在最多 5 tick 内按原逻辑收回；若能力来自创造、旁观或可识别的 AttributesLib 飞行属性，
+ * {@code flyMap} 没有叶子授予记录，扩展不会执行撤销。不要拦截扩展的撤销写入，否则叶子授予的飞行会残留。
+ * 只改共享 {@code mayfly} boolean 的其它模组若在叶子授予之后才赋予飞行，没有通用来源 API 可用于可靠区分。</p>
  *
  * <p>{@code require = 0}:扩展缺席或将来改了这个方法时,注入静默不生效(退回扩展原行为),不会让游戏崩。</p>
  */

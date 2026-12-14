@@ -132,7 +132,10 @@ public final class ItemTooltips {
                         // 逐件状态:全局雷击开关 且 这一件卷轴自己的开关,两者都开才算"开启"
                         boolean on = CurioConfig.SCALE_LIGHTNING.get() && !ScrollHandler.isThunderOff(stack);
                         add(lines, body("thunder.lightning", state(on)));
-                        // 1.1.9:配置里关掉雷击时,光靠 Ctrl+左键 是点不回来的,提示要说清楚
+                        if (ScrollHandler.isThunderOff(stack) && CurioConfig.SCALE_LIGHTNING.get()) {
+                            add(lines, line("thunder.pending"));
+                        }
+                        // 配置文件关掉雷击时,光靠 Ctrl+左键 是点不回来的,提示要说清楚
                         if (!on && !CurioConfig.SCALE_LIGHTNING.get()) {
                             add(lines, line("thunder.config_off"));
                         }
@@ -151,7 +154,7 @@ public final class ItemTooltips {
                 }
                 case ANTIQUE_BAG -> {
                     if (CurioConfig.BAG_TOOLTIP_ENABLED.get()) {
-                        addBagLines(lines, stack);
+                        addBagLines(lines);
                     }
                 }
                 default -> {
@@ -172,27 +175,13 @@ public final class ItemTooltips {
     /**
      * 古旧书袋:把袋内"会生效的效果"逐条列出来。
      *
-     * <h2>数据来源(按优先级)</h2>
-     * <ol>
-     *   <li><b>书袋物品自己的 NBT</b>({@link BagHudEffects#NBT_KEY}):由 {@link BagHudSync} 在服务端
-     *       算好后写进去(书袋内容原本只在服务端 capability 里,客户端拿不到);</li>
-     *   <li><b>本模组 S2C 包推来的那份</b>({@link BagHudClient#cache()}):NBT 那条通道是"随容器同步"
-     *       走的,一旦那一次被丢掉客户端就再也没有数据,所以留了这条不经过容器的备用通道;</li>
-     *   <li>两条都没有 → 先(每秒最多一次)向服务端要一次;20 tick 的宽限期过后仍然没有,
-     *       就把「等待服务器同步…」改成「(服务端未提供数据)」,不再无限等下去。</li>
-     * </ol>
+     * <p>效果来自服务器按当前玩家 capability 计算的专属 S2C 快照，不依赖书袋物品 NBT，
+     * 因此共享容器中的书袋也显示当前玩家自己的袋内内容。尚无快照时每秒最多请求一次；
+     * 一秒宽限期后仍未收到时显示服务端未提供数据。</p>
      */
-    private static void addBagLines(List<Component> lines, ItemStack stack) {
-        List<BagHudEffects.Entry> entries = null;
-        String source = "无";
-        if (BagHudEffects.hasCache(stack)) {
-            entries = BagHudEffects.read(stack);
-            source = "物品NBT";
-        }
-        else if (BagHudClient.cache() != null) {
-            entries = BagHudClient.cache();
-            source = "服务端包";
-        }
+    private static void addBagLines(List<Component> lines) {
+        List<BagHudEffects.Entry> entries = BagHudClient.cache();
+        String source = "服务端专属快照";
         if (entries == null) {
             BagHudClient.requestIfStale();
             boolean broken = BagHudClient.serverProvidedNothing();

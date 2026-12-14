@@ -77,6 +77,7 @@ public class EnigmaticCurio {
         // 万钧之护:雷击开关的兜底闸(不依赖 mixin 注入点是否还在,见 ScrollLightningGuard)
         MinecraftForge.EVENT_BUS.register(ScrollLightningGuard.class);
         FMLJavaModLoadingContext.get().getModEventBus().addListener(MagnetRangeHandler::onCommonSetup);
+        FMLJavaModLoadingContext.get().getModEventBus().addListener(MagnetRangeHandler::onConfigReloading);
         // 万钧之护:雷击开关自检(只在 -Denigmaticcurio.selftest=lightning 时注册,正式游戏里不参与)
         LightningSelfTest.register();
         // 书袋效果:服务端反射/枚举/排序自检(只在 -Denigmaticcurio.selftest=bag 时注册,正式游戏里不参与)

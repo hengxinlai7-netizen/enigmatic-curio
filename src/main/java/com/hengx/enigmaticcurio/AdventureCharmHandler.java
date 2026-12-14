@@ -4,6 +4,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
@@ -28,10 +29,10 @@ public final class AdventureCharmHandler {
     }
 
     /** 手持冒险者徽章死亡 ⇒ 转化成绝望者徽章。 */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
         try {
-            if (!CurioConfig.ADVENTURE_CHARM_CONVERT.get()) {
+            if (event.isCanceled() || !CurioConfig.ADVENTURE_CHARM_CONVERT.get()) {
                 return;
             }
             if (!(event.getEntity() instanceof Player player) || player.level().isClientSide) {

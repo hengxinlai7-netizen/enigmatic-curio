@@ -157,7 +157,10 @@ public final class ForgerGemAnvilHandler {
                     if (compatible) {
                         enchants.put(rightEnchantment, rightEntry.getValue());
                     }
-                } else if (!changes.containsKey(id)) {
+                } else if (candidates.containsKey(id)) {
+                    // Same-level enchantments are handled by the selected gem cap below.
+                    // If already capped, do not let the ordinary Apotheosis merge raise them past that cap.
+                } else {
                     int rightLevel = rightEntry.getValue();
                     int mergeMax = Math.max(rightEnchantment.getMaxLevel(), apothMaxLevel(rightEnchantment));
                     int mergedLevel = UpgradePlan.mergeAnvilLevel(leftLevel, rightLevel, mergeMax);

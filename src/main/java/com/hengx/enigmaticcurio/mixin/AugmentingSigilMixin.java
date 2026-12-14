@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.hengx.enigmaticcurio.CurioConfig;
@@ -24,9 +25,9 @@ import net.minecraft.world.item.ItemStack;
  * (强化 / 重掷,消耗 {@code sigils} —— 强化符石)。主模组当年就有一份 {@code AugmentingSigilMixin}
  * 覆盖它,而本模组最初只移植了重铸台那两份,所以强化台一直照扣符石。</p>
  *
- * <h2>做法(与主模组一致:备份 → 执行 → 还原数量)</h2>
- * <p>不动神化的任何逻辑:点击前记下符石槽数量,点击后如果变少了就写回原数量。
- * 强化结果、附加词条、失败概率、经验消耗全部保持原样,唯一区别是符石没少。</p>
+ * <h2>做法</h2>
+ * <p>点击期间把神化的最低数量检查视为已满足，并只跳过对强化符石槽的 {@code shrink}。
+ * 不替换物品栈、不临时生成符石，所以空槽、少于费用、刚好够费用都能免费操作；其它物品与强化结果不变。</p>
  *
  * <p>目标方法名用 SRG {@code m_6366_}(= {@code clickMenuButton(Player,int)}),{@code javap} 已核对
  * Apotheosis 7.4.8;{@code remap = false} + {@code require = 0},神化换名时静默跳过。</p>
@@ -43,49 +44,68 @@ public abstract class AugmentingSigilMixin {
     public abstract ItemStack getSigils();
 
     @Unique
-    private int enigmaticcurio$sigilsBefore = -1;
+    private boolean enigmaticcurio$freeClick;
+
+    @Unique
+    private int enigmaticcurio$buttonId;
 
     @Inject(method = "m_6366_(Lnet/minecraft/world/entity/player/Player;I)Z",
         at = @At("HEAD"), remap = false, require = 0)
     private void enigmaticcurio$beforeClick(Player player, int buttonId, CallbackInfoReturnable<Boolean> cir) {
         try {
-            this.enigmaticcurio$sigilsBefore = -1;
+            this.enigmaticcurio$freeClick = false;
+            this.enigmaticcurio$buttonId = buttonId;
             boolean free = freeFor(player);
             PearlHandler.warnThrottled("enter-augmenting",
                 "[附魔珍珠-强化台] 进入 AugmentingMenu#clickMenuButton id={} 玩家={} 免符石={}",
                 buttonId, player == null ? "null" : player.getName().getString(), free);
-            if (!free) {
-                return;
-            }
-            ItemStack sigils = this.getSigils();
-            if (sigils != null && !sigils.isEmpty()) {
-                this.enigmaticcurio$sigilsBefore = sigils.getCount();
-            }
+            this.enigmaticcurio$freeClick = free;
         }
         catch (RuntimeException | LinkageError e) {
-            this.enigmaticcurio$sigilsBefore = -1;
+            this.enigmaticcurio$freeClick = false;
             DebugLog.warn("[附魔珍珠-强化台] HEAD 注入异常({}),按原样扣符石", e.toString());
         }
+    }
+
+    @Redirect(method = "m_6366_(Lnet/minecraft/world/entity/player/Player;I)Z",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;m_41613_()I"),
+        remap = false, require = 0)
+    private int enigmaticcurio$ignoreSigilShortage(ItemStack stack) {
+        try {
+            if (this.enigmaticcurio$freeClick && stack == this.getSigils()) {
+                int minimum = (this.enigmaticcurio$buttonId & 1) == 0 ? 2 : 1;
+                return Math.max(stack.getCount(), minimum);
+            }
+        }
+        catch (RuntimeException | LinkageError ignored) {
+            // Fall back to the actual count and preserve Apotheosis' normal check.
+        }
+        return stack.getCount();
+    }
+
+    @Redirect(method = "m_6366_(Lnet/minecraft/world/entity/player/Player;I)Z",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;m_41774_(I)V"),
+        remap = false, require = 0)
+    private void enigmaticcurio$skipSigilShrink(ItemStack stack, int amount) {
+        try {
+            if (this.enigmaticcurio$freeClick && stack == this.getSigils()) {
+                return;
+            }
+        }
+        catch (RuntimeException | LinkageError ignored) {
+            // Fall through to the vanilla consumption path.
+        }
+        stack.shrink(amount);
     }
 
     @Inject(method = "m_6366_(Lnet/minecraft/world/entity/player/Player;I)Z",
         at = @At("RETURN"), remap = false, require = 0)
     private void enigmaticcurio$afterClick(Player player, int buttonId, CallbackInfoReturnable<Boolean> cir) {
-        try {
-            int before = this.enigmaticcurio$sigilsBefore;
-            this.enigmaticcurio$sigilsBefore = -1;
-            if (before < 0) {
-                return;
-            }
-            ItemStack sigils = this.getSigils();
-            if (sigils != null && !sigils.isEmpty() && sigils.getCount() < before) {
-                sigils.setCount(before);   // 退还强化符石
-                PearlHandler.warnThrottled("augsigil",
-                    "[附魔珍珠-强化台] 已退还强化符石 {} 个(珍珠在场)", before);
-            }
-        }
-        catch (RuntimeException | LinkageError e) {
-            DebugLog.warn("[附魔珍珠-强化台] RETURN 注入异常({})", e.toString());
+        boolean free = this.enigmaticcurio$freeClick;
+        this.enigmaticcurio$freeClick = false;
+        if (free && Boolean.TRUE.equals(cir.getReturnValue())) {
+            PearlHandler.warnThrottled("augsigil",
+                "[附魔珍珠-强化台] 操作成功，未消耗强化符石(珍珠在场)");
         }
     }
 

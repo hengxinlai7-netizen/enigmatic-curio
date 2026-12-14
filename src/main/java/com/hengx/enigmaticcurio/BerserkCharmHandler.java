@@ -127,6 +127,21 @@ public final class BerserkCharmHandler {
         }
     }
 
+    /** Reapply the stored virtual bar after enabling it; toggling never restores lost fake health. */
+    public static void reapplyFakeHealth(ServerPlayer player) {
+        if (player == null || !player.isAlive() || !lockActive(player)) {
+            return;
+        }
+        float fake = fakeHealth(player);
+        if (inGrace(player)) {
+            setHealthFromBloodbath(player, player.getMaxHealth());
+        } else if (fake <= 0.0F) {
+            killLocked(player);
+        } else {
+            setHealthFromBloodbath(player, fake);
+        }
+    }
+
     public static void beginInternalHealthWrite() { INTERNAL_DEPTH.set(INTERNAL_DEPTH.get() + 1); }
     public static void endInternalHealthWrite() {
         int next = INTERNAL_DEPTH.get() - 1;

@@ -12,7 +12,8 @@
     "FourthCurseMixin",
     "BloodbathPlayerHealthMixin",
     "BloodbathSetHealthMixin",
-    "BloodbathHealthDataMixin"
+    "BloodbathHealthDataMixin",
+    "ExperienceHelperXpCapMixin"
   ],
   "client": [],
   "injectors": {

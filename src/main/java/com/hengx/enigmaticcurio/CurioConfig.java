@@ -88,13 +88,11 @@ public final class CurioConfig {
             "锻造者宝石升级上限:true = 当前环境实际上限(原版与神化取大,即铁砧/创造栏显示的最高级,默认);",
             "false = 只用原版 Enchantment#getMaxLevel()。")
             .define("forgerGemCreativeMax", true);
-        SCALE_ENABLED = b.comment("万钧之护:总开关。关掉后雷击与加成都不生效,完全回到扩展原样。默认 false。",
+        SCALE_ENABLED = b.comment("万钧之护增强总开关。关闭时完全保留扩展原行为；开启时才应用本模组的雷击与伤害设置。默认 false。",
                 "改完立即生效(不需要重启游戏);启动/重载时会在日志里打一条当前值(需 debugLog=true)。")
             .define("scaleEnabled", false);
-        SCALE_LIGHTNING = b.comment("万钧之护:雷击效果。关掉后攻击不再累积电荷、目标身上残留的电荷也会被清掉,",
-                "到落雷那一刻还会再核一次开关 —— 所以关掉之后一定不会再有雷(护甲穿透照旧)。默认 true。",
-                "除此之外每一件卷轴还能单独用 Ctrl+左键 切换(NBT enigmaticcurio:thunderOff)。",
-                "1.1.9 修复:以前只拦「累积电荷」,不拦「落雷」,所以残留电荷照样会劈下来。")
+        SCALE_LIGHTNING = b.comment("万钧之护:总开关开启时的雷击子开关。关闭后攻击不再累积电荷，已有电荷会在落雷检查时清除。默认 true。",
+                "每件卷轴可用 Ctrl+左键 停止后续充能；已经累积到目标身上的共享电荷仍可能落雷(NBT 不记录来源)。")
             .define("scaleLightning", true);
         SCALE_RESTORE_SWEEP = b.comment("是否恢复扩展原本的横扫 100% 加成。默认 false。")
             .define("scaleRestoreSweep", false);
@@ -109,7 +107,7 @@ public final class CurioConfig {
         XP_SCROLL_CAP_VALUE = b.comment("经验上限值。默认 1000000。")
             .defineInRange("xpScrollCapValue", 1_000_000, 1, Integer.MAX_VALUE);
         BAG_TOOLTIP_ENABLED = b.comment("古旧书袋:在物品说明里显示袋内会生效的效果。默认 true。",
-                "袋内容只在服务端,由服务端每 20 tick 把结果写进书袋物品的 NBT 供客户端读取(不走网络包)。")
+                "服务端按玩家 capability 计算，并以专属 S2C 快照发送；不写入书袋物品 NBT。")
             .define("bagTooltipEnabled", true);
         b.pop();
 

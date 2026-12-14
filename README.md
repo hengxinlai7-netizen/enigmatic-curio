@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-green.svg)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-47.2.20%2B-orange.svg)](https://files.minecraftforge.net/)
-[![Version](https://img.shields.io/badge/Version-1.1.9-blue.svg)](#)
+[![Version](https://img.shields.io/badge/Version-1.1.21-blue.svg)](#)
 
 对 **神秘遗物 / 神秘遗物扩展 / 神秘佳肴** 的**现有饰品**做的增强，不新增任何物品。
 
@@ -58,6 +58,16 @@ MIT
 ## 更新记录
 
 完整逐版记录见 [CHANGELOG.md](CHANGELOG.md)，产物见 [Releases](https://github.com/hengxinlai7-netizen/enigmatic-curio/releases)。
+
+### 1.1.21
+
+**审计修复与边界处理**
+
+* 经验卷轴：覆盖扩展直接加经验的路径，修正 Curios 槽位扫描和经验上限处理。
+* 古旧书袋：改为玩家专属 S2C 快照，限制网络包条目与文本长度，避免把效果数据写入物品 NBT。
+* 修复血战开关重启假血、锻造者宝石配置上限、磁吸范围配置未生效及取消死亡事件仍触发转化等问题。
+* 修正零数量附魔符文消耗、暴食锁校正间隔和复苏之叶飞行来源归属判断。
+* 万钧之护总开关关闭时保留其它模组附加行为；已排队的共享目标电荷仍可能落雷，提示已同步到物品说明。
 
 ### 1.1.20
 

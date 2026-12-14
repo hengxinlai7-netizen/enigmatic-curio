@@ -3,7 +3,8 @@ package com.hengx.enigmaticcurio;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
@@ -21,14 +22,12 @@ public final class GluttonyCharmHandler {
     private GluttonyCharmHandler() {
     }
 
-    @SubscribeEvent
-    public static void onPlayerTick(LivingEvent.LivingTickEvent event) {
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         try {
-            if (!(event.getEntity() instanceof Player player) || player.level().isClientSide) {
+            Player player = event.player;
+            if (event.phase != TickEvent.Phase.END || player.level().isClientSide) {
                 return;
-            }
-            if (player.tickCount % 5 != 0) {
-                return;   // 每 5 tick 校正一次,足够稳且不耗性能
             }
             if (!CurioConfig.GLUTTONY_LOCK.get()) {
                 return;

@@ -30,7 +30,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
  * <p>旧的「潜行 + 右键」已作废 —— 那个手势会被 Curios 抢去佩戴饰品,开关点不到。</p>
  *
  * <p>关掉后 {@link #allowLightningCharge} 返回 false,{@code AddonThunderLightningMixin} 便不再写
- * {@code Electric};目标永远累积不到阈值,自然就不会落雷,护甲穿透等其它效果不受影响。</p>
+ * {@code Electric};逐件开关只停止后续充能；已存在的目标电荷没有来源标记，仍可能落雷。</p>
  *
  * <h2>1.1.9:开关为什么以前"关了还能打出来",以及现在的三道闸</h2>
  * <p>扩展的雷击其实有<b>两段</b>,不是一段:</p>
@@ -122,11 +122,15 @@ public final class ScrollHandler {
     }
 
     /**
-     * 雷击是否放行:<b>唯一判定</b>,三处闸口(累积 / 落雷 / 兜底)都读它,
-     * 所以改配置立即生效(不需要重启,也不需要刷缓存)。
+     * 雷击是否放行。总开关关闭时不干预扩展原行为；总开关开启后，雷击子开关决定是否禁用雷击。
      */
     public static boolean lightningAllowed() {
-        return enabled() && lightningEnabled();
+        try {
+            return !enabled() || lightningEnabled();
+        }
+        catch (RuntimeException | LinkageError e) {
+            return true;
+        }
     }
 
     /** 是否保留扩展原本的"+100% 横扫伤害"(true 时本模组完全不动横扫那一块)。 */

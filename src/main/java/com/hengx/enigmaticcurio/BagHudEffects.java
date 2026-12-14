@@ -7,10 +7,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -42,10 +38,7 @@ import net.minecraftforge.registries.ForgeRegistries;
  * (onTick 每 tick 把 Integer 减 1,≤1 时从玩家属性表移除)。这里在**服务端**用反射只读它,
  * 把每条修饰符拆成一行。
  *
- * <p><b>本类只在服务端算</b>({@link #collect(Player)});送到客户端的路径有两条(见
- * {@link BagHudSync}):①服务端把结果写进书袋物品 NBT({@link #NBT_KEY}),客户端用
- * {@link #read(ItemStack)} 读;②服务端再推一份 S2C 包,客户端存进 {@link BagHudClient}。
- * 两条解析共用 {@link #toLines}/{@link #parseLines},格式不会跑偏。</p>
+ * <p><b>本类只在服务端算</b>({@link #collect(Player)});结果由服务端作为只发给当前玩家的 S2C 快照发送，客户端不读取书袋物品 NBT。</p>
  */
 public final class BagHudEffects {
 
@@ -81,9 +74,6 @@ public final class BagHudEffects {
     private static final String FLOWER_CLASS = "auviotre.enigmatic.addon.contents.items.ArtificialFlower";
     private static final String FLOWER_FIELD = "PLAYER_ATTRIBUTE_MAP";
 
-    /** 书袋物品自身 NBT:本模组写进去的效果缓存键。 */
-    public static final String NBT_KEY = "enigmaticcurio:BagEffects";
-
     /** 参数分隔符(Unit Separator):不会出现在任何 id/数字里,客户端按它切回参数数组。 */
     public static final String ARG_SEPARATOR = "\u001F";
 
@@ -92,6 +82,12 @@ public final class BagHudEffects {
 
     /** 诡厄遗物的 modid(只用于 {@code ModList.isLoaded},不 import 它的任何类)。 */
     public static final String GOETIC_MODID = "goeticlegacy";
+
+    /** 最多接受的效果快照条目数。 */
+    public static final int MAX_SNAPSHOT_ENTRIES = 128;
+
+    /** 单条效果快照最多接受的字符数。 */
+    public static final int MAX_SNAPSHOT_LINE_CHARS = 1024;
 
     /** 空结果(无书袋的玩家每个 tick 都走这里,不再每次 new 一个 ArrayList)。 */
     private static final List<Entry> NO_ENTRIES = List.of();
@@ -452,28 +448,22 @@ public final class BagHudEffects {
     // ------------------------------------------------------------------ 签名
 
     /**
-     * 内容签名:物品 + 效果 + 数值 + 生效状态(变化才同步)。
-     * 石英花属性行额外并入 amount + operation,但<b>剩余 tick 故意不进签名</b>
-     * —— 该值每 tick 都变,放进来会导致每秒都往物品 NBT 里写一次。
+     * 快照签名:包含书籍、效果、数值、生效状态和完整展示细节。
+     * 石英花剩余时间是 tooltip 展示内容,因此也参与签名;服务器按 20 tick 采样并发送变化快照。
      */
     public static String signature(List<Entry> entries) {
         StringBuilder sb = new StringBuilder();
         for (Entry e : entries) {
             sb.append(e.bookId()).append('|').append(e.effectKey()).append('|')
-                .append(e.value()).append('|').append(e.active());
-            if (FLOWER_ATTR_KEY.equals(e.effectKey())) {
-                String[] parts = e.detail().split("\\|", 3);
-                sb.append('|').append(parts.length > 0 ? parts[0] : "")
-                    .append('|').append(parts.length > 1 ? parts[1] : "");
-            }
-            sb.append(';');
+                .append(e.value()).append('|').append(e.active()).append('|')
+                .append(e.detail()).append(';');
         }
         return sb.toString();
     }
 
-    // ------------------------------------------------------------------ 物品 NBT 缓存(替代主模组的网络包)
+    // ------------------------------------------------------------------ S2C 快照协议
 
-    /** 条目 → 字符串列表(每条 5 段用 | 分隔,detail 里允许再带 |)。NBT 与网络包共用同一份格式。 */
+    /** 条目 → 字符串列表(每条 5 段用 | 分隔,detail 里允许再带 |)。 */
     public static java.util.List<String> toLines(List<Entry> entries) {
         java.util.List<String> lines = new ArrayList<>(entries.size());
         for (Entry e : entries) {
@@ -485,13 +475,15 @@ public final class BagHudEffects {
 
     /** 字符串列表 → 条目(坏的条目直接跳过,绝不抛异常)。 */
     public static List<Entry> parseLines(java.util.List<String> lines) {
-        List<Entry> out = new ArrayList<>();
+        List<Entry> out = new ArrayList<>(lines == null ? 0 : Math.min(lines.size(), MAX_SNAPSHOT_ENTRIES));
         if (lines == null) {
             return out;
         }
-        for (String line : lines) {
+        int count = Math.min(lines.size(), MAX_SNAPSHOT_ENTRIES);
+        for (int i = 0; i < count; i++) {
+            String line = lines.get(i);
             try {
-                if (line == null) {
+                if (line == null || line.length() > MAX_SNAPSHOT_LINE_CHARS) {
                     continue;
                 }
                 String[] parts = line.split("\\|", 5);
@@ -508,76 +500,4 @@ public final class BagHudEffects {
         return out;
     }
 
-    /** 条目 → NBT 列表(每条一个字符串,5 段用 | 分隔,detail 里允许再带 |)。 */
-    public static ListTag write(List<Entry> entries) {
-        ListTag list = new ListTag();
-        for (String line : toLines(entries)) {
-            list.add(StringTag.valueOf(line));
-        }
-        return list;
-    }
-
-    /** 这叠书袋上有没有本模组写过的缓存(没有 = 服务器还没同步过)。 */
-    public static boolean hasCache(ItemStack bagStack) {
-        try {
-            if (bagStack == null || bagStack.isEmpty() || !bagStack.hasTag()) {
-                return false;
-            }
-            CompoundTag tag = bagStack.getTag();
-            return tag != null && tag.contains(NBT_KEY, Tag.TAG_LIST);
-        }
-        catch (RuntimeException | LinkageError ignored) {
-            return false;
-        }
-    }
-
-    /** 从书袋物品的 NBT 里读回条目(客户端 tooltip 用;没有缓存 → 空表)。 */
-    public static List<Entry> read(ItemStack bagStack) {
-        List<Entry> out = new ArrayList<>();
-        try {
-            if (bagStack == null || bagStack.isEmpty() || !bagStack.hasTag()) {
-                return out;
-            }
-            CompoundTag tag = bagStack.getTag();
-            if (tag == null || !tag.contains(NBT_KEY, Tag.TAG_LIST)) {
-                return out;
-            }
-            ListTag list = tag.getList(NBT_KEY, Tag.TAG_STRING);
-            java.util.List<String> lines = new ArrayList<>(list.size());
-            for (int i = 0; i < list.size(); i++) {
-                lines.add(list.getString(i));
-            }
-            out.addAll(parseLines(lines));
-        }
-        catch (RuntimeException | LinkageError ignored) {
-            // 缓存坏了就当没有
-        }
-        return out;
-    }
-
-    /**
-     * 写进书袋物品的 NBT;内容没变就不碰(避免无谓的同步)。
-     *
-     * <p>注意:「内容没变」必须是**键存在且值相同**才算 —— 之前只看值,导致<b>空效果列表</b>
-     * 永远不会被写进物品(空 ListTag 与「没有这个键」取出来都是空列表),客户端于是永远认为
-     * 「服务器没同步过」。这里补上 {@code contains} 判断。</p>
-     */
-    public static boolean store(ItemStack bagStack, List<Entry> entries) {
-        try {
-            if (bagStack == null || bagStack.isEmpty()) {
-                return false;
-            }
-            ListTag list = write(entries);
-            CompoundTag tag = bagStack.getOrCreateTag();
-            boolean present = tag.contains(NBT_KEY, Tag.TAG_LIST);
-            if (present && list.equals(tag.getList(NBT_KEY, Tag.TAG_STRING))) {
-                return false;
-            }
-            tag.put(NBT_KEY, list);
-            return true;
-        }
-        catch (RuntimeException | LinkageError ignored) {
-            return false;
-        }
-    }
 }

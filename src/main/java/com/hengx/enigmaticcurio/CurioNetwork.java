@@ -29,17 +29,9 @@ import net.minecraftforge.network.simple.SimpleChannel;
  *   <li>{@code 2/3} 是 {@code 1.2.0} 新增的<b>书袋效果</b>包,见下。</li>
  * </ul>
  *
- * <h2>书袋效果:为什么必须有一条 S2C 通道</h2>
- * 书袋内容只在服务端的 {@code AntiqueBagCapability.INVENTORY} 里,原版没有任何同步。
- * 早期做法是"服务端把结果写进书袋物品 NBT,靠原版容器同步带到客户端" —— 但那条同步是
- * **一次性**的:服务端只在内容签名变化时写一次,而那一次 {@code ClientboundContainerSetSlotPacket}
- * 如果在登录/切维度那几 tick 被客户端忽略(此时客户端的容器菜单还不是 id 0),客户端就永远
- * 停在「等待服务器同步」。所以现在:
- * <ul>
- *   <li>NBT 照写(顺带让别的模组/存档也能看到),同时**逐格显式发包**重发一次;</li>
- *   <li>再加一条独立于容器的 {@link BagEffectsPacket}(S2C),内容变化 / 登录 / 客户端主动请求时推一次;</li>
- *   <li>客户端没数据时可以发 {@link BagRequestPacket}(C2S)要一次,服务端现算现发。</li>
- * </ul>
+  * <h2>书袋效果专属快照</h2>
+  * 书袋内容和石英花状态只在服务端可用。服务端通过 {@link BagEffectsPacket} 向当前玩家发送完整快照，
+  * 客户端没收到快照时可用 {@link BagRequestPacket} 主动请求；效果数据不再写入书袋物品或容器槽位。
  */
 public final class CurioNetwork {
 
@@ -74,29 +66,43 @@ public final class CurioNetwork {
     /**
      * S2C:这名玩家书袋里"会生效的效果"整份列表。
      *
-     * <p>格式与物品 NBT 里那份完全一致(每条 5 段 {@code bookId|effectKey|value|active|detail}),
+     * <p>每条快照是 5 段 {@code bookId|effectKey|value|active|detail} 文本，
      * 所以两端解析共用 {@link BagHudEffects#toLines}/{@link BagHudEffects#parseLines}。</p>
      */
     public static final class BagEffectsPacket {
 
+        private static final int MAX_LINES = BagHudEffects.MAX_SNAPSHOT_ENTRIES;
+        private static final int MAX_LINE_CHARS = BagHudEffects.MAX_SNAPSHOT_LINE_CHARS;
+
         private final java.util.List<String> lines;
 
         public BagEffectsPacket(java.util.List<String> lines) {
+            if (lines == null || lines.size() > MAX_LINES) {
+                throw new IllegalArgumentException("Invalid bag snapshot entry count");
+            }
+            for (String line : lines) {
+                if (line == null || line.length() > MAX_LINE_CHARS) {
+                    throw new IllegalArgumentException("Invalid bag snapshot line");
+                }
+            }
             this.lines = java.util.List.copyOf(lines);
         }
 
         public static void encode(BagEffectsPacket msg, FriendlyByteBuf buf) {
             buf.writeVarInt(msg.lines.size());
             for (String line : msg.lines) {
-                buf.writeUtf(line);
+                buf.writeUtf(line, MAX_LINE_CHARS);
             }
         }
 
         public static BagEffectsPacket decode(FriendlyByteBuf buf) {
             int size = buf.readVarInt();
+            if (size < 0 || size > MAX_LINES) {
+                throw new io.netty.handler.codec.DecoderException("Invalid bag snapshot entry count: " + size);
+            }
             java.util.List<String> lines = new java.util.ArrayList<>(size);
             for (int i = 0; i < size; i++) {
-                lines.add(buf.readUtf());
+                lines.add(buf.readUtf(MAX_LINE_CHARS));
             }
             return new BagEffectsPacket(lines);
         }

@@ -188,9 +188,9 @@ public final class ItemToggleHandler {
 
                     @Override
                     public void afterToggle(ServerPlayer player, ItemStack stack, boolean enabledNow) {
-                        // 重新开启锁血:假血条拉回锁值,真血不低于锁值(否则一开就死)
+                        // Re-enabling restores the displayed real bar to its stored fake value, without refilling it.
                         if (enabledNow) {
-                            BerserkCharmHandler.resetFakeHealth(player);
+                            BerserkCharmHandler.reapplyFakeHealth(player);
                         }
                     }
                 },
