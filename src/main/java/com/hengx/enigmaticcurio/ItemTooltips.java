@@ -71,7 +71,7 @@ public final class ItemTooltips {
                 }
                 case BERSERK_CHARM -> {
                     if (CurioConfig.BLOODBATH_ENABLED.get()) {
-                        add(lines, body("berserk.effect", BloodbathConfig.description()));
+                        add(lines, line("berserk.effect"));
                         add(lines, body("berserk.key",
                             state(!BerserkCharmHandler.isLockOff(stack))));
                     }

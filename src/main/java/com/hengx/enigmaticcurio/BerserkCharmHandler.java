@@ -6,31 +6,41 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
- * Bloodbath fake health: normal armor, enchantment and absorption mitigation happen first;
- * the final overflow damage is then charged to non-healable fake health.
- * Healing and direct synchronized health writes are guarded at their entry points.
- * Damage synchronizes immediately. An idle player is checked only once per second.
+ * 「血战沙场之证」：佩戴且物品开关开启时，禁止一切回血（禁疗）。
+ *
+ * <p>已废弃旧版「假血条」：不再压缩/锁定真实生命值，不拦截伤害、不接管死亡与复活。
+ * 伤害、护甲、护盾、吸收（金心）、死亡全部走原版，只阻止「把当前生命写高」的路径：</p>
+ * <ul>
+ *   <li>{@link LivingHealEvent}：自然恢复、再生/瞬间治疗效果、金苹果等所有走 heal() 的治疗；</li>
+ *   <li>{@code BloodbathSetHealthMixin}：绕过事件、直接调用 {@code setHealth(更高值)} 的回血；</li>
+ *   <li>{@code BloodbathHealthDataMixin}：直接写同步血量数据（含 force 重载）的回血；</li>
+ *   <li>玩家 tick 兜底：记录「禁疗锚点」（允许的最高生命值；受伤只会降低它），
+ *       其它路径把生命写高时压回锚点。</li>
+ * </ul>
+ * <p>死亡/复活/切换维度后锚点重置；进入时若发现旧假血条遗留数据，会清理并把被压低的生命值恢复到最大生命。</p>
  */
 public final class BerserkCharmHandler {
     public static final String NBT_LOCK_DISABLED = "enigmaticcurio:BloodbathLockDisabled";
-    private static final String TAG_FAKE = "bloodbath_fake";
-    private static final String TAG_GRACE_UNTIL = "bloodbath_grace_until";
-    private static final String TAG_GRACE_PENDING = "bloodbath_grace_pending";
-    public static final float MIN_LOCK_VALUE = 0.5F;
-    public static final int RESPAWN_GRACE_TICKS = 20;
-    /** Retained public constant; the old implicit 100-tick bypass is removed. */
-    public static final int GRACE_TICKS = RESPAWN_GRACE_TICKS;
+    /** 禁疗锚点：允许的最高生命值。只在受伤/初始化时降低，回血不能抬高。 */
+    private static final String TAG_CEILING = "enigmaticcurio:BloodbathHealCeiling";
     private static final String CHARM_ID = "enigmaticlegacy:berserk_charm";
+    private static final float EPSILON = 1.0E-3F;
     private static Item charm;
-    private static final ThreadLocal<Integer> INTERNAL_DEPTH = ThreadLocal.withInitial(() -> 0);
+
+    /** 旧假血条方案遗留的 NBT 键（仅用于迁移清理）。 */
+    private static final String[] LEGACY_TAGS = {
+        "bloodbath_fake", "bloodbath_grace_until", "bloodbath_grace_pending",
+        "bloodbath_restore_lock_after_respawn"
+    };
+
+    /** 迁移旧数据时恢复生命值的旁路：此时不应被禁疗拦截。 */
+    private static final ThreadLocal<Boolean> RESTORING = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private BerserkCharmHandler() {}
 
@@ -43,10 +53,6 @@ public final class BerserkCharmHandler {
         Item item = charmItem();
         return stack != null && !stack.isEmpty() && item != null && stack.is(item);
     }
-
-    /** Tooltip fallback (20 maximum health). Actual calculations always use the player. */
-    public static float lockValue() { return BloodbathConfig.limit(20.0F); }
-    public static float lockValue(ServerPlayer player) { return BloodbathConfig.limit(player.getMaxHealth()); }
 
     public static boolean isLockOff(ItemStack stack) {
         CompoundTag tag = stack == null ? null : stack.getTag();
@@ -63,7 +69,7 @@ public final class BerserkCharmHandler {
         }
     }
 
-    /** Query one Curios stack instead of hasCurio + getCurioStack (two reflective scans). */
+    /** 当前是否处于「禁止回血」状态：配置启用 + 佩戴 + 物品开关打开。 */
     public static boolean lockActive(Player player) {
         try {
             if (player == null || !CurioConfig.BLOODBATH_ENABLED.get()) return false;
@@ -76,187 +82,107 @@ public final class BerserkCharmHandler {
         }
     }
 
-    public static boolean hasFakeHealth(ServerPlayer player) {
-        return player.getPersistentData().contains(TAG_FAKE);
+    /** 服务端存活玩家且禁疗开启。 */
+    public static boolean isAntiHealActive(ServerPlayer player) {
+        return player != null && player.isAlive() && !player.isDeadOrDying() && lockActive(player);
     }
 
-    /** Explicit respawn deadline, not player.tickCount < 100. */
-    public static boolean inGrace(ServerPlayer player) {
-        return player.level().getGameTime() < player.getPersistentData().getLong(TAG_GRACE_UNTIL);
+    /**
+     * 只拦截「把生命写高」的路径；扣血、死亡、出生/复活写入不受影响。
+     * 写入值没有高于当前生命（含 NaN/相等）时一律放行。
+     */
+    public static boolean shouldBlockHealing(ServerPlayer player, float requested) {
+        if (player == null || !Float.isFinite(requested)) return false;
+        if (!(requested > player.getHealth() + EPSILON)) return false;
+        if (RESTORING.get()) return false;
+        return isAntiHealActive(player);
     }
 
-    public static void markGrace(ServerPlayer player, int ticks) {
-        CompoundTag tag = player.getPersistentData();
-        tag.putLong(TAG_GRACE_UNTIL, player.level().getGameTime() + Math.max(1, ticks));
-        tag.putBoolean(TAG_GRACE_PENDING, true);
+    /** 切换开关/重新佩戴后清空锚点，下一次 tick 用当前生命重新锚定。 */
+    public static void resetAnchor(ServerPlayer player) {
+        if (player != null) player.getPersistentData().remove(TAG_CEILING);
     }
 
-    public static void safeRespawn(ServerPlayer player) {
-        if (!lockActive(player) && !hasFakeHealth(player)) return;
-        markGrace(player, RESPAWN_GRACE_TICKS);
-        player.getPersistentData().putFloat(TAG_FAKE, lockValue(player));
-        setHealthFromBloodbath(player, player.getMaxHealth());
+    /** 所有走 heal() 的治疗：自然恢复、再生/瞬间治疗效果、金苹果等。 */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public static void onLivingHeal(LivingHealEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getAmount() > 0.0F)) return;
+        if (!isAntiHealActive(player)) return;
+        event.setAmount(0.0F);
+        event.setCanceled(true);
     }
 
-    public static boolean barActive(ServerPlayer player) {
-        return player != null && player.isAlive() && !player.isDeadOrDying()
-                && !inGrace(player) && lockActive(player);
-    }
-
-    public static float fakeHealth(ServerPlayer player) {
-        CompoundTag tag = player.getPersistentData();
-        float cap = lockValue(player);
-        if (!tag.contains(TAG_FAKE)) tag.putFloat(TAG_FAKE, cap);
-        float stored = tag.getFloat(TAG_FAKE);
-        float value = Float.isFinite(stored) ? Math.max(0, Math.min(cap, stored)) : cap;
-        if (value != stored) tag.putFloat(TAG_FAKE, value);
-        return value;
-    }
-
-    public static void setFakeHealth(ServerPlayer player, float value) {
-        player.getPersistentData().putFloat(TAG_FAKE, Math.max(0.0F, Math.min(lockValue(player), value)));
-        if (!inGrace(player)) setHealthFromBloodbath(player, fakeHealth(player));
-    }
-
-    public static void resetFakeHealth(ServerPlayer player) { resetFakeHealth(player, lockValue(player)); }
-    public static void resetFakeHealth(ServerPlayer player, float value) {
-        float cap = lockValue(player);
-        player.getPersistentData().putFloat(TAG_FAKE, Math.min(cap, Math.max(MIN_LOCK_VALUE, value)));
-        if (player.isAlive() && lockActive(player)) {
-            setHealthFromBloodbath(player, inGrace(player) ? player.getMaxHealth() : fakeHealth(player));
-        }
-    }
-
-    /** Reapply the stored virtual bar after enabling it; toggling never restores lost fake health. */
-    public static void reapplyFakeHealth(ServerPlayer player) {
-        if (player == null || !player.isAlive() || !lockActive(player)) {
-            return;
-        }
-        float fake = fakeHealth(player);
-        if (inGrace(player)) {
-            setHealthFromBloodbath(player, player.getMaxHealth());
-        } else if (fake <= 0.0F) {
-            killLocked(player);
-        } else {
-            setHealthFromBloodbath(player, fake);
-        }
-    }
-
-    public static void beginInternalHealthWrite() { INTERNAL_DEPTH.set(INTERNAL_DEPTH.get() + 1); }
-    public static void endInternalHealthWrite() {
-        int next = INTERNAL_DEPTH.get() - 1;
-        if (next <= 0) INTERNAL_DEPTH.remove(); else INTERNAL_DEPTH.set(next);
-    }
-
-    /** The actual setter runs in the method merged into Player, not in this handler. */
-    public static void setHealthFromBloodbath(ServerPlayer player, float value) {
-        float safe = Math.max(0.0F, Math.min(player.getMaxHealth(), value));
-        ((BloodbathPlayerHealthAccess) player).enigmaticcurio$writeBloodbathHealth(safe);
-    }
-
-    /** LivingEntity#setHealth mixin 调用：拦住外部对真血的直接写入。 */
-    public static boolean shouldInterceptExternalHealthWrite(ServerPlayer player) {
-        return player != null && shouldInterceptSetHealth(true, barActive(player), INTERNAL_DEPTH.get() > 0);
-    }
-
-    static boolean shouldInterceptSetHealth(boolean serverPlayer, boolean active, boolean internalWrite) {
-        return serverPlayer && active && !internalWrite;
-    }
-
-    /** A once-per-second fallback for direct raw data writes; normal changes sync immediately. */
+    /**
+     * 每 tick：清理旧假血条遗留数据；维护禁疗锚点并压回任何绕过 Mixin/事件的回血。
+     * 写入锚点永远是「向下写」（health 高于 ceiling 才压回），因此不会被自己的 Mixin 拦截。
+     */
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+        cleanLegacy(player);
+
+        if (!player.isAlive() || player.isDeadOrDying() || !lockActive(player)) {
+            player.getPersistentData().remove(TAG_CEILING);
+            return;
+        }
         CompoundTag tag = player.getPersistentData();
-        boolean pending = tag.getBoolean(TAG_GRACE_PENDING);
-        if (pending && !inGrace(player)) {
-            tag.remove(TAG_GRACE_PENDING);
-        } else if (!pending && player.tickCount % 20 != 0) {
-            return;
-        } else if (pending && inGrace(player)) {
+        float health = player.getHealth();
+        if (!Float.isFinite(health) || health <= 0.0F) {
+            tag.remove(TAG_CEILING);
             return;
         }
-        if (!barActive(player)) return;
-        float fake = fakeHealth(player);
-        if (fake <= 0) killLocked(player);
-        else if (Math.abs(player.getHealth() - fake) > 1.0E-3F) setHealthFromBloodbath(player, fake);
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void onLivingAttack(LivingAttackEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && inGrace(player) && lockActive(player)) {
-            event.setCanceled(true);
+        if (!tag.contains(TAG_CEILING)) {
+            tag.putFloat(TAG_CEILING, health);
+            return;
+        }
+        float ceiling = tag.getFloat(TAG_CEILING);
+        if (!Float.isFinite(ceiling) || ceiling <= 0.0F) {
+            tag.putFloat(TAG_CEILING, health);
+            return;
+        }
+        if (health > ceiling + EPSILON) {
+            // 兜底：绕过 Mixin/事件的直接写入，压回受伤后的最高生命
+            player.setHealth(ceiling);
+        } else if (health < ceiling) {
+            // 受伤后永久降低锚点，之后不能靠治疗补回
+            tag.putFloat(TAG_CEILING, health);
         }
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onLivingDamage(LivingDamageEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (event.isCanceled()) return;
-        if (inGrace(player) && lockActive(player)) {
-            event.setAmount(0); event.setCanceled(true); return;
+    /** 旧假血条数据迁移：清理旧键；若曾被压血，把生命恢复到最大生命（只做一次）。 */
+    private static void cleanLegacy(ServerPlayer player) {
+        CompoundTag tag = player.getPersistentData();
+        boolean hadFake = tag.contains("bloodbath_fake");
+        if (!hadFake && !tag.contains("bloodbath_grace_until")
+                && !tag.contains("bloodbath_grace_pending")
+                && !tag.contains("bloodbath_restore_lock_after_respawn")) {
+            return;
         }
-        if (!barActive(player)) return;
-        float amount = event.getAmount();
-        if (!(amount > 0) || !Float.isFinite(amount)) return;
-        event.setAmount(0); event.setCanceled(true);
-        float before = fakeHealth(player);
-        boolean fatal = BloodbathDamage.isFatal(before, amount);
-        setFakeHealth(player, BloodbathDamage.after(before, amount));
-        if (fatal) killLocked(player);
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
-    public static void onLivingHeal(LivingHealEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && event.getAmount() > 0 && barActive(player)) {
-            event.setAmount(0); event.setCanceled(true);
+        for (String key : LEGACY_TAGS) tag.remove(key);
+        tag.remove(TAG_CEILING);
+        if (hadFake && player.isAlive() && !player.isDeadOrDying()) {
+            RESTORING.set(Boolean.TRUE);
+            try {
+                player.setHealth(player.getMaxHealth());
+            } finally {
+                RESTORING.set(Boolean.FALSE);
+            }
         }
     }
 
-    private static void killLocked(ServerPlayer player) {
-        setHealthFromBloodbath(player, 0);
-        player.die(player.damageSources().genericKill());
-        // Only reset fake NBT; never resurrect or write positive health onto a dead body.
-        player.getPersistentData().putFloat(TAG_FAKE, lockValue(player));
-    }
-
+    /** 死亡克隆：新实体从干净锚点开始（复活后由第一个 tick 用复活后的生命值重新锚定）。 */
     @SubscribeEvent
     public static void onClone(PlayerEvent.Clone event) {
-        if (event.isWasDeath() && event.getEntity() instanceof ServerPlayer player) {
-            // Curios may not yet be attached; the post-respawn event does the actual reset.
-            if (event.getOriginal().getPersistentData().contains(TAG_FAKE))
-                player.getPersistentData().putFloat(TAG_FAKE, lockValue(player));
+        if (event.getEntity() instanceof ServerPlayer player) {
+            player.getPersistentData().remove(TAG_CEILING);
         }
     }
 
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (!event.isEndConquered() && event.getEntity() instanceof ServerPlayer player) safeRespawn(player);
-    }
-
-    @SubscribeEvent
-    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && lockActive(player)) {
-            // Repair an inherited 0/dead fake bar without refilling an active fake bar every tick.
-            if (hasFakeHealth(player) && player.getPersistentData().getFloat(TAG_FAKE) <= 0) safeRespawn(player);
-            else {
-                float fake = fakeHealth(player);
-                if (fake <= 0.0F) {
-                    safeRespawn(player);
-                } else {
-                    setHealthFromBloodbath(player, fake);
-                }
-            }
-        }
-    }
-
-    @SubscribeEvent
-    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && lockActive(player)) {
-            // Same player, possibly a different gameTime: old respawn deadline must not extend protection.
-            player.getPersistentData().remove(TAG_GRACE_UNTIL);
-            player.getPersistentData().remove(TAG_GRACE_PENDING);
-            setHealthFromBloodbath(player, fakeHealth(player));
+        if (!event.isEndConquered() && event.getEntity() instanceof ServerPlayer player) {
+            player.getPersistentData().remove(TAG_CEILING);
         }
     }
 }

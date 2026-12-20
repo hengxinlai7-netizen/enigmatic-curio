@@ -6,7 +6,7 @@
   "tooltip.enigmaticcurio.revival_leaf.effect": "Its creative flight can be turned off (other Dragon Head bonuses remain)",
   "tooltip.enigmaticcurio.revival_leaf.key": "Ctrl + Left Click to toggle · %s",
 
-  "tooltip.enigmaticcurio.berserk.effect": "Health compressed to %s (fake bar: damage is taken from it, healing is void)",
+  "tooltip.enigmaticcurio.berserk.effect": "Prevents all healing while worn",
   "tooltip.enigmaticcurio.berserk.key": "Ctrl + Left Click to toggle · %s",
 
   "tooltip.enigmaticcurio.books.locked": "Locked: right click will not open it",
@@ -92,8 +92,8 @@
 
   "msg.enigmaticcurio.flight.on": "Leaf of Revival: flight enabled",
   "msg.enigmaticcurio.flight.off": "Leaf of Revival: flight disabled",
-  "msg.enigmaticcurio.berserk.on": "Berserk Charm: health lock enabled",
-  "msg.enigmaticcurio.berserk.off": "Berserk Charm: health lock disabled",
+  "msg.enigmaticcurio.berserk.on": "Berserk Charm: no-heal enabled",
+  "msg.enigmaticcurio.berserk.off": "Berserk Charm: no-heal disabled",
   "msg.enigmaticcurio.thunder.on": "Scale of Protection: lightning enabled",
   "msg.enigmaticcurio.thunder.off": "Scale of Protection: lightning disabled",
   "msg.enigmaticcurio.book.locked": "This book is now locked",

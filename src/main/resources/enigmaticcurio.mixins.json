@@ -10,7 +10,6 @@
     "EnderRingLargeMenuMixin",
     "EnchantmentHelperSweepMixin",
     "FourthCurseMixin",
-    "BloodbathPlayerHealthMixin",
     "BloodbathSetHealthMixin",
     "BloodbathHealthDataMixin",
     "ExperienceHelperXpCapMixin"

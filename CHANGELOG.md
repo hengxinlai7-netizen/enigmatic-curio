@@ -4,10 +4,26 @@
 
 ---
 
+## 1.1.22
+
+> 产物：`enigmaticcurio-1.1.22.jar`
+> SHA-256：`FB6E77C2BE2FA43169D197AC09B2B377404DBCC51AAA5ECF0415235AED8D0970`
+
+### 血战沙场之证：废弃假血条，改为单纯禁疗
+
+- **移除假血条/压血方案**：不再压缩真实生命值、不再使用 `bloodbath_fake` / 复活宽限 / 伤害接管 / 强制死亡；删除 `BloodbathConfig`（`enigmaticcurio-bloodbath.toml`）、`BloodbathDamage`、`BloodbathPlayerHealthAccess` 与 `BloodbathPlayerHealthMixin`。
+- **只禁止回血**：佩戴且开启时，`LivingHealEvent` 取消所有走 `heal()` 的治疗（自然恢复、再生/瞬间治疗效果、金苹果等）；直接 `setHealth(更高值)` 与直接写 `SynchedEntityData` 血量（含 force 重载）同样被 Mixin 拦截。**只拦截向上的写入**：扣血、死亡、出生/复活写入照常放行。
+- **tick 禁疗锚点**：记录允许的最高生命值；受伤会永久降低锚点，绕过事件/Mixin 的其它回血路径会在下一 tick 被压回锚点（以前每 20 tick 检查一次，现在每 tick 兜底）。吸收（金心）不受影响。
+- **不再干预死亡/复活流程**：无 `killLocked`、无死亡事件取消或复活血量重写；死亡克隆/复活后锚点清空，下一 tick 按复活后的生命值重新锚定；死亡/濒死状态（生命 ≤ 0）不拦截写入。
+- **旧存档迁移**：检测到旧假血条 NBT（`bloodbath_fake` 等）时清理旧键，并把被压低的真实生命一次性恢复到最大生命；旧 `config/enigmaticcurio-bloodbath.toml` 不再使用，可删除。
+- 保留 `bloodbathEnabled` 总开关与 Ctrl+左键 单件开关；`bloodbathLockValue`、`mode`/`fixedValue`/`percent` 配置项移除。
+
+---
+
 ## 1.1.21
 
 > 产物：`enigmaticcurio-1.1.21.jar`
-> SHA-256：`AFF72DB0674410B90309C375930DA478E305E76E921F17711503BD1503272929`
+> SHA-256：`179AFA394307E6976DAB26246FF61FE0CF38CE4794562A4D48E26C879344032B`
 
 ### 经验卷轴与书袋同步
 

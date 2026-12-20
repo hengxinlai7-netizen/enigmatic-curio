@@ -6,7 +6,7 @@
   "tooltip.enigmaticcurio.revival_leaf.effect": "可关闭它授予的创造飞行(龙首其它加成保留)",
   "tooltip.enigmaticcurio.revival_leaf.key": "Ctrl + 左键 切换 · %s",
 
-  "tooltip.enigmaticcurio.berserk.effect": "生命值压至 %s(假血条:受伤只扣它,治疗无效)",
+  "tooltip.enigmaticcurio.berserk.effect": "佩戴时无法恢复生命值(禁疗)",
   "tooltip.enigmaticcurio.berserk.key": "Ctrl + 左键 切换 · %s",
 
   "tooltip.enigmaticcurio.books.locked": "已锁定,右键不会打开",
@@ -92,8 +92,8 @@
 
   "msg.enigmaticcurio.flight.on": "复苏之叶:飞行已开启",
   "msg.enigmaticcurio.flight.off": "复苏之叶:飞行已关闭",
-  "msg.enigmaticcurio.berserk.on": "血战沙场之证:锁血已开启",
-  "msg.enigmaticcurio.berserk.off": "血战沙场之证:锁血已关闭",
+  "msg.enigmaticcurio.berserk.on": "血战沙场之证:禁疗已开启",
+  "msg.enigmaticcurio.berserk.off": "血战沙场之证:禁疗已关闭",
   "msg.enigmaticcurio.thunder.on": "万钧之护:雷击已开启",
   "msg.enigmaticcurio.thunder.off": "万钧之护:雷击已关闭",
   "msg.enigmaticcurio.book.locked": "这本书已锁定",

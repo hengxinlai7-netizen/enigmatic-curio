@@ -188,10 +188,8 @@ public final class ItemToggleHandler {
 
                     @Override
                     public void afterToggle(ServerPlayer player, ItemStack stack, boolean enabledNow) {
-                        // Re-enabling restores the displayed real bar to its stored fake value, without refilling it.
-                        if (enabledNow) {
-                            BerserkCharmHandler.reapplyFakeHealth(player);
-                        }
+                        // Reset the no-heal ceiling so the next tick anchors at the current health.
+                        BerserkCharmHandler.resetAnchor(player);
                     }
                 },
                 new Target() {

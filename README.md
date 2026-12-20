@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-green.svg)](https://www.minecraft.net/)
 [![Forge](https://img.shields.io/badge/Forge-47.2.20%2B-orange.svg)](https://files.minecraftforge.net/)
-[![Version](https://img.shields.io/badge/Version-1.1.21-blue.svg)](#)
+[![Version](https://img.shields.io/badge/Version-1.1.22-blue.svg)](#)
 
 对 **神秘遗物 / 神秘遗物扩展 / 神秘佳肴** 的**现有饰品**做的增强，不新增任何物品。
 
@@ -17,7 +17,7 @@
 | 来源 | 内容 |
 |---|---|
 | 神秘遗物 | 附魔师珍珠兼容神化附魔台与重铸台；七咒之戒末影箱扩容到 54 格；书籍可锁定不打开 |
-| 神秘遗物扩展 | 血战沙场之证锁 1 血；古旧书袋效果显示重构（列出袋内全部书：有效果的写具体数值，没效果的标「仅可存放，无加成」）；取消失落引擎雷击；救赎之戒永不破损且可与七咒之戒同戴；冒险者徽章可挖掘并死亡转化；锻造者宝石铁砧直升满级；万钧之护雷击开关与加成配置；第四诅咒修正；无知诅咒卷轴经验上限 |
+| 神秘遗物扩展 | 血战沙场之证佩戴时禁止回血（禁疗，不再压血/假血条）；古旧书袋效果显示重构（列出袋内全部书：有效果的写具体数值，没效果的标「仅可存放，无加成」）；取消失落引擎雷击；救赎之戒永不破损且可与七咒之戒同戴；冒险者徽章可挖掘并死亡转化；锻造者宝石铁砧直升满级；万钧之护雷击开关与加成配置；第四诅咒修正；无知诅咒卷轴经验上限 |
 | 神秘佳肴 | 无止暴食之证饱食锁 0 / 饱和锁 1 |
 | 其它 | 磁吸戒指 36 格；复苏之叶飞行开关 |
 
@@ -58,6 +58,16 @@ MIT
 ## 更新记录
 
 完整逐版记录见 [CHANGELOG.md](CHANGELOG.md)，产物见 [Releases](https://github.com/hengxinlai7-netizen/enigmatic-curio/releases)。
+
+### 1.1.22
+
+**血战沙场之证：废弃假血条，改为单纯禁疗**
+
+* 移除假血条/压血/复活宽限/伤害接管/强制死亡，删除 `enigmaticcurio-bloodbath.toml` 配置；旧存档检测到假血条 NBT 时清理并一次性恢复被压低的生命。
+* 只禁止回血：`LivingHealEvent` 取消所有 `heal()` 治疗；`setHealth` 与同步血量数据 Mixin 拦截任何“写高”的路径，扣血/死亡/复活放行。
+* 每 tick 维护禁疗锚点：受伤永久降低，绕过拦截的回血被压回；吸收（金心）不受影响。
+* 不再干预死亡/复活流程；死亡或濒死后锚点清空，复活后按实际生命重新锚定。
+* 保留 `bloodbathEnabled` 与 Ctrl+左键 单件开关；`bloodbathLockValue` 等旧配置项移除。
 
 ### 1.1.21
 

@@ -11,7 +11,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
  * 神秘遗物饰品增强 —— 只做「对现有饰品的修改」,不新增任何物品。
  *
  * <h2>四个「开关」统一用 Ctrl + 左键</h2>
- * 复苏之叶飞行 / 万钧之护雷击 / 血战沙场之证锁血 / 书籍锁定,全部走同一条链路:
+ * 复苏之叶飞行 / 万钧之护雷击 / 血战沙场之证禁疗 / 书籍锁定,全部走同一条链路:
  * 客户端 {@code client.ToggleKeyHandler} 识别 Ctrl+左键 → {@link CurioNetwork} 发包 →
  * 服务端 {@link ItemToggleHandler} 校验并写物品 NBT → 同步回客户端。
  * <p><b>旧的「潜行 + 右键」已全部作废</b>:那个手势会被 Curios 抢去佩戴饰品,开关点不到。</p>
@@ -19,7 +19,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
  * <ul>
  *   <li>磁吸戒指 / 超级磁吸戒指:吸取范围改为 36 格;</li>
  *   <li>复苏之叶:Ctrl+左键 开关它自己授予的创造飞行(不影响其它来源的飞行);</li>
- *   <li>血战沙场之证:自带锁定 1 血,Ctrl+左键 切换;</li>
+ *   <li>血战沙场之证:佩戴时禁止回血(禁疗),Ctrl+左键 切换;</li>
  *   <li>书籍:Ctrl+左键 锁定,锁定后右键不再打开;</li>
  *   <li>冒险者之证 / 绝望者证章:可正常挖掘方块;手持冒险者之证死亡转化为绝望者证章;</li>
  *   <li>失落引擎:拦截闪电惩罚(必死 + 摧毁护甲/饰品);</li>
@@ -59,7 +59,6 @@ public class EnigmaticCurio {
         }
 
         CurioConfig.register();
-        BloodbathConfig.register();
         // 客户端 Ctrl+左键 → 服务端写 NBT 的唯一通道(必须在双端都注册)
         CurioNetwork.register();
         MinecraftForge.EVENT_BUS.register(MagnetRangeHandler.class);

@@ -23,8 +23,6 @@ public final class CurioConfig {
 
     // 扩展
     public static final ForgeConfigSpec.BooleanValue BLOODBATH_ENABLED;
-    /** 旧版固定锁血设置，保留用于兼容；新模式设置见 BloodbathConfig。 */
-    public static final ForgeConfigSpec.DoubleValue BLOODBATH_LOCK_VALUE;
     public static final ForgeConfigSpec.BooleanValue ENGINE_GUARD;
     public static final ForgeConfigSpec.BooleanValue RING_ENHANCED;
     public static final ForgeConfigSpec.BooleanValue SUPPRESS_ADDON_PUNISHED_STATE;
@@ -70,10 +68,8 @@ public final class CurioConfig {
         b.pop();
 
         b.comment("神秘遗物扩展").push("addons");
-        BLOODBATH_ENABLED = b.comment("血战沙场之证:假血条锁血,可游戏内切换(Ctrl+左键)。默认 true。")
+        BLOODBATH_ENABLED = b.comment("血战沙场之证:佩戴时禁止回血(禁疗),可游戏内切换(Ctrl+左键)。默认 true。")
             .define("bloodbathEnabled", true);
-        BLOODBATH_LOCK_VALUE = b.comment("旧版固定压血值。新设置见 enigmaticcurio-bloodbath.toml；新文件 fixedValue 默认继承此值。")
-            .defineInRange("bloodbathLockValue", 1.0D, 0.5D, 1024.0D);
         ENGINE_GUARD = b.comment("取消失落引擎的雷击惩罚。默认 true。")
             .define("engineGuard", true);
         RING_ENHANCED = b.comment("救赎之戒增强:去惩罚条、不破碎、可与七咒之戒同戴。默认 true。")

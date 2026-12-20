@@ -6,9 +6,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -24,14 +22,14 @@ public abstract class BloodbathHealthDataMixin {
     }
 
     @Inject(method = "m_276349_", at = @At("HEAD"), cancellable = true, remap = false, require = 1)
-    private <T> void enigmaticcurio$guardHealthData(EntityDataAccessor<T> key, T value,
-                                                   boolean force, CallbackInfo ci) {
+    private <T> void enigmaticcurio$guardHealingData(EntityDataAccessor<T> key, T value,
+                                                     boolean force, CallbackInfo ci) {
         // Most entity updates leave at this first branch without looking at Curios or NBT.
         if (enigmaticcurio$owner instanceof ServerPlayer player
                 && key == BloodbathHealthKey.enigmaticcurio$healthAccessor()
-                && BerserkCharmHandler.shouldInterceptExternalHealthWrite(player)) {
+                && value instanceof Float requested
+                && BerserkCharmHandler.shouldBlockHealing(player, requested)) {
             ci.cancel();
-            BerserkCharmHandler.setHealthFromBloodbath(player, BerserkCharmHandler.fakeHealth(player));
         }
     }
 }

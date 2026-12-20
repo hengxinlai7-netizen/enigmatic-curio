@@ -10,16 +10,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.hengx.enigmaticcurio.BerserkCharmHandler;
 
-/** Catch direct setHealth healing from mods that bypass LivingHealEvent. */
+/** Catch direct setHealth healing from mods that bypass LivingHealEvent (only blocks increases). */
 @Mixin(LivingEntity.class)
 public abstract class BloodbathSetHealthMixin {
 
     @Inject(method = "m_21153_", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
-    private void enigmaticcurio$blockDirectHealthWrite(float requested, CallbackInfo ci) {
+    private void enigmaticcurio$blockHealingWrite(float requested, CallbackInfo ci) {
         if ((Object) this instanceof ServerPlayer player
-                && BerserkCharmHandler.shouldInterceptExternalHealthWrite(player)) {
+                && BerserkCharmHandler.shouldBlockHealing(player, requested)) {
             ci.cancel();
-            BerserkCharmHandler.setHealthFromBloodbath(player, BerserkCharmHandler.fakeHealth(player));
         }
     }
 }
